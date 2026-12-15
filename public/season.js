@@ -5,6 +5,8 @@
   const nenmatsuEnd = Date.parse('2027-01-01T00:00:00+09:00');
 
   function resolve(search = '', now = Date.now()) {
+    const preview = global.WinterBingoLive?.state()?.testSeason;
+    if ([0, 1, 2].includes(preview)) return {mode: preview, archive: null};
     const params = new URLSearchParams(search);
     // Prefer the latest requested season that has actually ended.
     if (now >= nenmatsuEnd && params.get('nenmatsu') === 'true') {
@@ -38,11 +40,11 @@
       if (boundary !== undefined) timer = setTimeout(sync, Math.min(2147483647, boundary - now));
     }
     sync();
-    ['pageshow', 'focus', 'popstate'].forEach(event => global.addEventListener(event, sync));
+    ['pageshow', 'focus', 'popstate', 'winter-bingo-sync'].forEach(event => global.addEventListener(event, sync));
     global.document.addEventListener('visibilitychange', sync);
     return () => {
       clearTimeout(timer);
-      ['pageshow', 'focus', 'popstate'].forEach(event => global.removeEventListener(event, sync));
+      ['pageshow', 'focus', 'popstate', 'winter-bingo-sync'].forEach(event => global.removeEventListener(event, sync));
       global.document.removeEventListener('visibilitychange', sync);
     };
   }

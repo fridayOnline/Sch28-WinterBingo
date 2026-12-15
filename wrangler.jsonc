@@ -58,7 +58,7 @@
           }
         ]
       },
-      "vars": {}
+      "vars": {"TEST_CONTROLS": "true"}
     },
     "production": {
       "name": "aut-school-winter-bingo-production",

@@ -11,6 +11,7 @@ type Env = {
   ADMIN_PASSWORD?: string;
   REWARD_URL?: string;
   LOCAL_QR_PREVIEW?: string;
+  TEST_CONTROLS?: string;
 };
 type GroupRow = {id:string;name:string;card_id:number;revision:number};
 type MemberRow = {id:number;group_id:string;name:string;role:'mentor'|'member'};
@@ -116,6 +117,48 @@ export class BingoCoordinator extends DurableObject<Env> {
     this.tail=next.catch(()=>{});
     return next;
   }
+  private async snapshot() {
+    const result = await state(this.env.DB, await this.published());
+    return {...result, testControls: this.env.TEST_CONTROLS === 'true',
+      testSeason: this.env.TEST_CONTROLS === 'true' ? (await this.ctx.storage.get<number>('testSeason') ?? null) : null};
+  }
+  private async testAction(request: Request) {
+    if (this.env.TEST_CONTROLS !== 'true') return err('対象が見つかりません。', 404);
+    const body = await request.json() as {action?: string; season?: unknown};
+    if (body.action === 'season') {
+      if (![null, 0, 1, 2].includes(body.season as number | null)) return err('季節が不正です。');
+      await this.ctx.storage.put('testSeason', body.season);
+    } else if (body.action === 'reset' || body.action === 'midgame') {
+      const db = this.env.DB;
+      const tasks = [db.prepare('DELETE FROM missions')];
+      if (body.action === 'midgame') {
+        const {results: cards} = await db.prepare('SELECT id,group_id FROM bingo_cards WHERE card_number=1 ORDER BY group_id').all<{id:number;group_id:string}>();
+        const {results: people} = await db.prepare('SELECT id,group_id FROM members ORDER BY id').all<{id:number;group_id:string}>();
+        const now = new Date().toISOString();
+        const yesterday = new Date(Date.now() - 86400000).toISOString();
+        for (const [groupIndex, card] of cards.entries()) {
+          // Half the groups have sample missions, with varied progress and completed lines.
+          if (groupIndex % 2) continue;
+          const members = people.filter(person => person.group_id === card.group_id);
+          if (!members.length) continue;
+          const completed = [5, 9, 13, 7, 16, 10][Math.floor(groupIndex / 2) % 6];
+          for (let position = 0; position < 20; position++) {
+            const member = members[position % members.length].id;
+            const done = position < completed;
+            const date = position % 3 ? yesterday : now;
+            tasks.push(db.prepare('INSERT INTO missions(bingo_card_id,group_id,position,title,creator_id,completed_by,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)')
+              .bind(card.id, card.group_id, position, '【テスト】' + ['本を読む','部屋を片付ける','運動する','家族を手伝う','学習を振り返る'][position % 5], member, done ? member : null, done ? date : null, yesterday, now));
+          }
+        }
+      }
+      tasks.push(db.prepare('UPDATE bingo_cards SET revision=revision+1'));
+      await db.batch(tasks);
+    } else {
+      return err('操作が不正です。');
+    }
+    this.notify();
+    return json(await this.snapshot());
+  }
   private async published(){return !!rewardUrl(this.env)&&await this.ctx.storage.get<boolean>('qrPublished')===true;}
   private notify(){
     for(const connection of this.ctx.getWebSockets()){
@@ -131,7 +174,7 @@ export class BingoCoordinator extends DurableObject<Env> {
     }
     return this.serialize(async()=>{
       try{
-        if(path==='/state'&&request.method==='GET')return json(await state(this.env.DB,await this.published()));
+        if(path==='/state'&&request.method==='GET')return json(await this.snapshot());
         if(path==='/reward'&&request.method==='GET'){
           if(!await this.published())return err('まだ公開されていません。',404);
           const url=rewardUrl(this.env)!;
@@ -145,10 +188,11 @@ export class BingoCoordinator extends DurableObject<Env> {
           await this.ctx.storage.put('qrPublished',body.published);this.notify();
           return json({qrPublished:await this.published()});
         }
+        if(path==='/admin/test'&&request.method==='POST')return await this.testAction(request);
         const match=path.match(/^\/group\/([A-Za-z0-9_-]{1,40})$/);
         if(match&&request.method==='PATCH'){
           if(await change(this.env.DB,match[1],await request.json()))this.notify();
-          return json(await state(this.env.DB,await this.published()));
+          return json(await this.snapshot());
         }
         return err('対象が見つかりません。',404);
       }catch(e){
@@ -201,6 +245,10 @@ app.use('/api/admin/*', async (c, next) => {
     return err('管理者パスワードが違います。', 401);
   }
   await next();
+});
+app.post('/api/admin/test', c => {
+  if (c.env.TEST_CONTROLS !== 'true') return err('対象が見つかりません。', 404);
+  return delegate(c.env, '/admin/test', c.req.raw);
 });
 app.post('/api/admin/login', () => json({ok: true}));
 app.put('/api/admin/qr',async c=>{
