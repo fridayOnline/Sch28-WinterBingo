@@ -65,6 +65,6 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 
 - 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
 - メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。非公開の seed/roster.sql から11班47名を登録する。
-- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。現在のIDは仮値で、リモート作成・デプロイは未実施。
-- テスト用名簿は利用者認証を追加しない。リモートでメンター限定公開するには別途アクセス制限を設定する。
+- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
+- テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。

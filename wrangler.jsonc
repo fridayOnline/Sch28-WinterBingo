@@ -46,7 +46,7 @@
         {
           "binding": "DB",
           "database_name": "winter-bingo-staging",
-          "database_id": "11111111-1111-1111-1111-111111111111",
+          "database_id": "9894a7f7-9ca5-4176-8fa4-31dafb13dbbd",
           "migrations_dir": "migrations"
         }
       ],

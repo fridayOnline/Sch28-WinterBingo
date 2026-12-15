@@ -42,22 +42,22 @@ npm run db:seed:staging:local
 npm run dev:staging
 ```
 
-テスト画面は http://127.0.0.1:8788/ 。11班にメンター11名・メンバー36名と班ごとの25マスを用意する。seedの再実行はミッションを消さない。テスト環境を共有する際はメンター限定のアクセス制限を設定する。
+テスト画面は http://127.0.0.1:8788/ 。11班にメンター11名・メンバー36名と班ごとの25マスを用意する。seedの再実行はミッションを消さない。テスト環境も本番と同じログイン不要・自己申告の操作方式とする。
 
 管理画面を開くとログインモーダルが表示される。対象環境の `ADMIN_PASSWORD` を一度入力すると、そのページでQR公開状態を変更できる。再読み込み時は再入力する。
 
 QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars.staging` を分ける。テスト側でQRを確認する場合は `.dev.vars.example` を `.dev.vars.staging` にコピーして値を設定する。テスト用ファイルがなければWranglerは `.dev.vars` を読むため、両環境で別の秘密値を使う場合は必ずテスト用ファイルを作る。ファイル変更後は再起動する。
 
-## Cloudflare環境の準備（未実施）
+## Cloudflare環境の準備
 
-Cloudflare上のDB作成・デプロイはまだ実施していない。`wrangler.jsonc` の `env.staging` と `env.production` にそれぞれ別のWorker名・D1・Durable Objectを定義している。database_idは仮IDなので、公開準備時に実際のIDへ置換する。
+stagingのDB作成・デプロイは実施済み。`wrangler.jsonc` の `env.staging` と `env.production` にそれぞれ別のWorker名・D1・Durable Objectを定義している。productionのdatabase_idは仮IDなので、本番準備時に実際のIDへ置換する。
 
 1. `npx wrangler login` で認証する。
 2. `npx wrangler d1 create winter-bingo-staging` と `npx wrangler d1 create winter-bingo-production` でDBを作成し、それぞれの環境のIDを設定する。
 3. テストは `npx wrangler d1 migrations apply DB --env staging --remote`、本番は `npx wrangler d1 migrations apply DB --env production --remote` で初期化する。
 4. テストは `npx wrangler d1 execute DB --env staging --remote --file=seed/roster.sql`、本番は `npx wrangler d1 execute DB --env production --remote --file=seed/roster.sql` を実行する。
 5. 環境ごとに `npx wrangler secret put ADMIN_PASSWORD --env staging` と `npx wrangler secret put REWARD_URL --env staging` を設定する。本番は `--env production` を指定する。
-6. テストは `npm run deploy:staging`、本番は `npm run deploy`。公開前にメンター限定の共有範囲・Cloudflare Access等のアクセス制限を設定する。
+6. テストは `npm run deploy:staging`、本番は `npm run deploy`。一般画面はログイン不要とし、管理者のQR公開操作はパスワードで認証する。
 
 ローカル用のトップレベル設定はそのまま維持している。リモート操作時は必ず対象の `--env` を指定する。各環境のQR公開状態とWebSocket接続も別WorkerのDurable Objectへ保存される。
 
