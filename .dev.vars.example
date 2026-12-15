@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local development only. Set your own values.
+ADMIN_PASSWORD=
+REWARD_URL=

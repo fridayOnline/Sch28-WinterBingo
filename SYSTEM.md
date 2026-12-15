@@ -1,0 +1,70 @@
+# Winter Bingo! システム実装仕様（ローカル初版）
+
+## 構成・選定理由
+- React + TypeScript + Vite: 確定したUIを維持し、SSRやNext.jsのサーバーは追加しない。
+- R3F + Three.js: 既存のボクセル演出と2Dフォールバックを維持。
+- Hono: HTTPルーティングと入力サイズ制限、Workersランタイムとの接続を軽量に実装。
+- D1: SQLによる制約と永続化。Cloudflare上でWorkersから直接アクセス。
+- Durable Object: 単一コーディネーターで更新を直列化。WebSocket Hibernation APIで接続を管理し、DB更新後の無効化通知を配信。QR公開状態はDOの永続KV。
+- Workers Static Assets: Viteビルド成果物とAPIを同じオリジンで配信。
+
+## DB定義（4テーブル）
+型はSQLite/D1。実際の制約は migrations/0001_initial.sql を参照。
+
+| テーブル | カラム | 型・役割 |
+|---|---|---|
+| groups | id / name | TEXT主キー（A〜K）/ 班名 |
+| members | id / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
+| bingo_cards | id / group_id / card_number / revision | INTEGER主キー / 所属 / カード番号 / 同時更新検出 |
+| missions | id / bingo_card_id / group_id / position | INTEGER主キー / カード / 所属 / 0〜24のマス位置 |
+| missions | title / creator_id | TEXT内容 / 作成者ID |
+| missions | completed_by / completed_at | 達成者ID・UTC達成日時（未達成時NULL） |
+| missions | created_at / updated_at | UTC日時 |
+
+- 全11班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
+- bingo_cards と missions を分離。複数カードの追加は現段階では未実装だが、card_number を追加して同じgroup_idに保存できる。初期APIは1枚目限定。将来の達成率は全カードの達成マス数÷25×100で拡張する。
+- 作成者・達成者の同班所属は複合外部キーでも制約。達成日時と達成者は同時にNULL/非NULL。
+- 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
+- シャッフルは全25マスの順列を生成。衝突を避けて同一トランザクション内で行を並べ替え、id・作成者・達成者・達成日時を保持する。成立ライン数のみ再計算される。
+
+## API
+すべて同じオリジン。JSON、Cache-Control: no-store。未知/不正の操作は400/404、競合は409、未認証の管理者操作は401。
+
+| Method | Path | 機能 |
+|---|---|---|
+| GET | /api/state | 全班名簿・1枚目のカード・達成時刻から算出した当日達成分・公開フラグ・revision・サーバー時刻 |
+| PATCH | /api/groups/:id/card | 1枚目の登録 / 編集 / 達成 / 取り消し / 削除 / シャッフル |
+| GET | /api/ws | WebSocket接続。更新後に invalidate を配信（DBの内容やパスワードは送らない） |
+| GET | /api/reward | 公開中のみ、正式なHTTPS URLとQR画像を返す。未公開404。 |
+| PUT | /api/admin/qr | X-Admin-Password ヘッダー認証でQR公開を設定 |
+
+PATCH body: expectedRevision（現在のカードrevision）と action。
+- save: position, title, creatorId。登録済みなら編集（内容・作成者変更時は達成状態リセット）。
+- complete: position, achieverId。通常は作成者のみ。JST 2027/1/8 は同じ班の他メンバーも選択可能。
+- undo: position。達成取り消し。
+- delete: position。未登録に戻す。
+- shuffle: 追加フィールド不要。
+成功時は更新済みの state を返す。競合時は最新データを再取得し、古い操作は適用しない。
+
+## リアルタイム同期
+- 初回は /api/state。
+- 更新正常コミット後のみ全クライアントに invalidate を送る。受け取った画面はデータを再取得してランキング・カード・達成率を再計算。
+- 再接続・タブ復帰・日付変更時に再取得。ブラウザに進捗を保存しない。
+- 受信タイミングの競合による古い変更を revision で排除。通信失敗時は完了扱いにしない。
+- JSTはサーバー時刻で判定。当日達成分は completed_at から算出し、翌日0時以降は通常色に戻る。12/19以降の未登録マスは金色の破線で強調。
+- フロントエンドは以前と同じく現在のシーズンを選択（過去シーズンの表示クエリは見た目のみ変更）。
+
+## 運用・残項目
+- 11班分のカード・33種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
+- 本番の管理者パスワード・背景URLは未設定。正式なQRはURLからサーバー生成。
+- QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
+- D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
+- 本番デプロイと複数実機のブラウザ動作検証、追加カード、活動履歴グラフ、Facebook共有は未実施。G〜K班の登録と名簿の設定は本資料のseedで行う。
+
+## 環境分離
+
+- 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
+- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。非公開の seed/roster.sql から11班47名を登録する。
+- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。現在のIDは仮値で、リモート作成・デプロイは未実施。
+- テスト用名簿は利用者認証を追加しない。リモートでメンター限定公開するには別途アクセス制限を設定する。
+- DBリセットは行わず、seedは既存ミッションを保持する。

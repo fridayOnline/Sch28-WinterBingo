@@ -1,0 +1,2 @@
+import {defineConfig} from 'vite';
+export default defineConfig({server:{fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.dev.vars*','**/worker/admin.html','**/seed/*.sql','**/*.zip','**/.wrangler/**']},proxy:{'/admin':'http://127.0.0.1:8787','/api':{target:'http://127.0.0.1:8787',changeOrigin:true,ws:true,rewriteWsOrigin:true,configure(proxy){proxy.on('proxyReq',(req)=>{if(req.getHeader('origin'))req.setHeader('origin','http://127.0.0.1:8787')})}}}}});

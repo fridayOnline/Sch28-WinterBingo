@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Winter Bingo! — 班のビンゴカード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/board-art.css">
+<style>
+:root{--bg:#fff0dc;--paper:#fffaf0;--paper-top:#fffdf5;--ink:#17583a;--main:#17613e;--edge:#104c30;--light:#408357;--accent:#c62e2c;--gold:#e6b44f;--empty:#e9d8bf;--line:#cab691;--hole:#f4e1c5;--shadow:#ae936947;--display:"Press Start 2P",monospace;--jp:"Zen Kaku Gothic New",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--jp);font-weight:500}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.preview{width:100%;max-width:760px;margin:auto;padding:28px 24px 30px}
+nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;flex-wrap:wrap}
+.logo{font-family:var(--display);font-size:clamp(10px,2vw,13px);font-weight:400;line-height:1.6}
+.season{font-size:12px;color:var(--ink);font-weight:700}
+.summary{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 1px 13px}
+h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing:.02em;margin:0 0 8px}
+.bingo-label{font-family:var(--display);color:var(--accent);font-size:clamp(10px,2.6vw,14px);line-height:1.5}
+.percent{text-align:right;font-family:var(--display);font-size:clamp(20px,5vw,34px);line-height:1.2}
+.count{text-align:right;font-size:13px;margin-top:7px;font-weight:700}
+.progress{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:2px;height:13px;margin:0 0 18px}
+.progress span{background:var(--empty);border-top:3px solid #ffffff65;border-bottom:3px solid #00000012;transition:background .2s}
+.progress .old{background:var(--main)}.progress .today{background:var(--gold)}
+.frame{position:relative;padding:9px;background:var(--main);border-top:4px solid var(--light);border-left:4px solid var(--light);border-right:4px solid var(--edge);border-bottom:7px solid var(--edge);box-shadow:3px 6px 0 var(--shadow);isolation:isolate}
+.grid{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--reveal-bg,#e4bd85);padding:0;min-width:0}
+.slot{position:relative;display:block;aspect-ratio:1;border:0;padding:0;background:transparent;min-width:0;overflow:hidden;text-align:center;isolation:isolate;z-index:1}
+.socket{position:absolute;inset:0;background:transparent;box-shadow:inset 1px 1px 0 #00000018,inset -1px -1px 0 #ffffff20;pointer-events:none}
+.block{position:absolute;inset:0;overflow:hidden;background:var(--main);border-top:2px solid var(--light);border-left:2px solid var(--light);border-right:3px solid var(--edge);border-bottom:7px solid var(--edge);box-shadow:inset 0 -1px 0 #ffffff22;will-change:clip-path}
+.face{position:absolute;inset:2px 1px 1px 2px;background:var(--paper);border-top:3px solid var(--paper-top);border-left:2px solid var(--paper-top);border-right:2px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 3px;gap:5px}
+.mission{font-size:clamp(11px,1.95vw,16px);line-height:1.18;font-weight:700;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%}
+.member{font-size:clamp(9px,1.5vw,12px);font-weight:500;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:.88}
+.slot:not(.complete):not(.empty):not(.animating):hover .face{filter:brightness(1.015)}
+
+.slot.complete .block{visibility:hidden}
+.slot.empty .block{visibility:hidden}.slot.empty .socket{background:var(--paper);box-shadow:none;border:1px dashed var(--line)}
+.empty-label{position:absolute;inset:0;display:none;place-content:center;gap:5px;font-size:clamp(9px,1.7vw,12px);pointer-events:none;text-align:center}
+.slot.empty .empty-label{display:grid}
+.empty-label b{font:400 clamp(14px,3.2vw,22px) var(--display)}
+/* Reveal the stationary recessed floor from bottom to top. */
+.slot.animating .block{visibility:visible;transform:none;opacity:1}
+.slot.filling .block{animation:fill-up 420ms cubic-bezier(.25,.55,.3,1) both}
+@keyframes fill-up{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 100% 0)}}
+.slot.restoring .block{animation:fill-down 280ms ease-out both}
+@keyframes fill-down{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+.slot.flash::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;animation:lineflash 550ms ease-out both;animation-delay:var(--flash-delay,0ms)}
+@keyframes lineflash{0%{outline:0 solid var(--gold);background:transparent}25%{outline:3px solid var(--gold);background:#e6b44f4d;box-shadow:0 0 0 2px #fff4d8 inset}75%{outline:2px solid var(--gold);background:#e6b44f16}100%{outline:0 solid transparent;background:transparent}}
+.bingo-label.celebrate{animation:scorepop .55s ease-out both}@keyframes scorepop{0%,100%{transform:scale(1)}35%{transform:scale(1.14);color:var(--gold)}}
+.foot{margin-top:15px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;flex-wrap:wrap}
+.legend{display:flex;gap:10px;align-items:center}.legend i{display:inline-block;width:10px;height:10px;background:var(--main);margin-right:4px}.legend .gold{background:var(--gold)}
+.controls{border-top:1px solid var(--line);margin-top:25px;padding-top:17px;display:grid;gap:12px}
+.control-row{display:flex;flex-wrap:wrap;gap:8px}
+.action{padding:11px 15px;border:1px solid var(--main);border-radius:999px;min-height:44px;background:transparent;font-size:13px;font-weight:700}
+.action.primary{background:var(--main);color:var(--paper)}
+.action:disabled{opacity:.5;cursor:wait}
+.themes .action{padding:8px 13px;font-size:12px}
+@media(max-width:390px){.preview{padding:20px 12px}.grid{gap:0;padding:0}.frame{padding:5px;border-width:3px 3px 5px}.block{border-bottom-width:5px}.face{padding:2px;gap:3px;border-left-width:1px;border-right-width:1px}.member{font-size:9px}.summary{gap:7px}.progress{gap:1px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}}
+
+/* The full-sized card shares one image with the thumbnail. No tile-level art. */
+.card-scroll{overflow-x:auto;margin:0 -4px;padding:0 4px 8px}
+.frame{min-width:340px}
+.face{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:5px 3px}
+.mission{font-size:clamp(10px,1.95vw,15px);line-height:1.2}
+.member{font-size:clamp(9px,1.5vw,11px)}
+/* B: a low-opacity tint on the exposed floor, never a new outline or duplicated tint. */
+.slot.in-bingo .socket{background:#f5d26b24}
+.all-complete .slot.complete .socket{background:transparent;box-shadow:none}
+.slot.flash::after{animation:lineflash-b 550ms ease-out both;animation-delay:var(--flash-delay,0ms)}
+@keyframes lineflash-b{0%{background:transparent}30%{background:#e6b44f75}100%{background:transparent}}
+@media(max-width:480px){.face{padding:3px 2px;gap:3px}.mission{font-size:10px;line-height:1.1}.member{font-size:9px;line-height:1}}
+/* Two views of one card, sharing the same cells, progress and actions. */
+.card-view-switch:not([hidden]){display:flex;justify-content:flex-end;margin:0 0 13px}
+.view-options{display:inline-flex;gap:3px;border:1px solid var(--main);border-radius:999px;padding:3px;background:var(--paper);max-width:100%}
+.view-option{border:0;background:transparent;min-height:44px;border-radius:999px;font-size:13px;font-weight:700;padding:0 18px;white-space:nowrap;transition:background .15s,color .15s}
+.view-option[aria-pressed="true"]{background:var(--main);color:var(--paper)}
+.view-option:not([aria-pressed="true"]):hover{background:var(--empty)}
+.view-option:disabled{cursor:wait;opacity:.8}
+.cell-status{display:none}
+.mission-view .board-art-layer{display:none}
+.mission-view .slot.complete .block{visibility:visible;background:var(--line);border:1px solid var(--line);box-shadow:none}
+.mission-view .slot.complete .face{inset:1px;border:0;background:color-mix(in srgb,var(--reveal-bg,#e4bd85) 47%,var(--paper));gap:4px}
+.mission-view .slot.complete.in-bingo .face{background:color-mix(in srgb,var(--reveal-bg,#e4bd85) 76%,var(--paper))}
+.mission-view .slot.complete .cell-status{display:block;font-weight:800;line-height:1.1;font-size:clamp(9px,1.5vw,12px);color:var(--ink);white-space:nowrap}
+.mission-view .slot.complete .member{opacity:.93}
+.mission-view .slot.animating .block{animation:none;clip-path:none}
+.mission-view .slot .face{transition:background .18s ease-out}
+.mission-view .slot.complete:hover .face{filter:brightness(1.035)}
+@media(max-width:480px){.card-view-switch{justify-content:center;margin-bottom:12px}.view-options{width:100%}.view-option{flex:1;padding:0 9px}.mission-view .slot.complete .face{gap:2px;padding:2px 1px}.mission-view .slot.complete .cell-status{font-size:9px}}
+.logo{display:flex;align-items:center;gap:9px}.logo img{width:26px;height:26px;image-rendering:pixelated;flex:none}
+/* Native modal: one accessible surface for registration, details and confirmation. */
+.mission-dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:25px 26px 24px;max-width:min(480px,calc(100% - 32px));width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 12px 44px #00000025;font-family:var(--jp)}
+.mission-dialog[open]{animation:dialog-in .2s ease-out both}
+.mission-dialog::backdrop{background:#25221d70}
+@keyframes dialog-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.dialog-head h2{font-size:21px;line-height:1.25;font-weight:800;letter-spacing:.02em;margin:0}
+.dialog-close{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;font-size:27px;line-height:1;flex:none}
+.dialog-close:hover{background:var(--empty)}
+.dialog-content{display:grid;gap:16px;font-size:15px;line-height:1.65}
+.dialog-content p{margin:0}
+.dialog-mission{margin:0;font-size:23px;font-weight:800;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.dialog-meta{display:grid;gap:5px;font-size:14px;padding-top:14px;border-top:1px solid var(--line)}
+.dialog-meta .done{font-weight:800}
+.dialog-form{display:grid;gap:16px}
+.dialog-field{display:grid;gap:5px;font-size:14px;font-weight:700}
+.dialog-field textarea,.dialog-field select{font:inherit;font-weight:500;font-size:16px;min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;background:var(--paper-top);color:var(--ink);padding:10px 11px;min-height:44px}
+.dialog-field textarea{resize:vertical;min-height:88px;line-height:1.5}
+.dialog-field textarea:focus-visible,.dialog-field select:focus-visible{outline:2px solid var(--main);outline-offset:1px}
+.dialog-note{font-size:13px;line-height:1.6}
+.dialog-warning{padding:9px 12px;border-left:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 17%,var(--paper))}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dialog-actions button{flex:1;min-width:0;min-height:44px;padding:10px 15px;border:1px solid var(--main);border-radius:999px;background:transparent;font-size:15px;font-weight:700;line-height:1.3}
+.dialog-actions button.primary{background:var(--main);color:var(--paper)}
+.dialog-actions button.danger{background:var(--accent);border-color:var(--accent);color:var(--paper-top)}
+.dialog-actions button:not(.primary):not(.danger):hover{background:var(--empty)}
+.dialog-actions button.primary:hover,.dialog-actions button.danger:hover{filter:brightness(1.08)}
+.dialog-actions button:disabled{opacity:.5;cursor:not-allowed}
+.dialog-status{margin:0;font-size:13px;color:var(--accent)}
+.dialog-status:empty{display:none}
+@media(max-width:480px){.mission-dialog{padding:19px 19px 20px}.dialog-head h2{font-size:20px}.dialog-mission{font-size:21px}}
+/* A single card turns around its vertical center; the back occupies the same square. */
+.card-scroll{perspective:2400px}
+.card-turner{position:relative;min-width:340px;transform-style:preserve-3d}
+.card-turner.flipped{transform:rotateY(180deg)}
+.card-front,.card-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card-back{position:absolute;inset:0;min-width:0;transform:rotateY(180deg);display:flex}
+.card-back[hidden],.board-actions [hidden]{display:none}
+.reward-paper{background:var(--paper);border:2px solid var(--line);box-shadow:inset 0 0 0 3px var(--paper-top);width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(5px,1.5vw,13px);padding:12px;text-align:center;overflow:hidden}
+.reward-icon{width:clamp(24px,6vw,50px);image-rendering:pixelated}
+.reward-heading{font:400 clamp(9px,2vw,17px)/1.6 var(--display);color:var(--accent)}
+.reward-paper h2{font-size:clamp(15px,4vw,27px);line-height:1.2;margin:0;font-weight:900}
+.reward-paper p{font-size:clamp(10px,2vw,16px);line-height:1.3;margin:0}
+.reward-qr{display:block;width:clamp(100px,43%,252px);aspect-ratio:1;background:#fff;line-height:0}
+.reward-qr img{width:100%;height:100%;image-rendering:pixelated;display:block}
+.reward-paper .reward-note,.reward-link,.reward-paper small{font-size:clamp(9px,1.7vw,13px)}
+.reward-link{color:var(--main);text-underline-offset:3px;font-weight:700}
+.reward-paper small{opacity:.8}
+.board-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.board-actions .action{font-size:14px}
+@media(max-width:480px){.reward-paper{gap:5px;padding:7px}.reward-qr{width:41%}.reward-paper h2{font-size:16px}.reward-icon{width:26px}.board-actions{margin-top:8px}}
+@keyframes shuffled{from{opacity:.5}to{opacity:1}}
+.grid.shuffled{animation:shuffled .25s ease-out both}
+.slot.needs-registration .socket{border:2px dashed var(--gold)}
+.slot.needs-registration .empty-label{font-weight:800}
+</style>
+</head><body>
+<div id="loadState" role="status" style="padding:24px;text-align:center">読み込み中…</div>
+<main class="preview" id="winter-bingo-preview" hidden>
+<nav><a class="logo" href="/" style="color:inherit;text-decoration:none"><img id="brandIcon" src="/icons/gift.png" alt="">WINTER BINGO!</a><div class="season" id="season">12.18–12.25　Christmas</div></nav>
+<div class="summary"><div><h1 id="groupName">A班</h1><div class="bingo-label" id="bingoLabel">1 BINGO</div></div><div><div class="percent" id="percentage">48%</div><div class="count" id="count">12 / 25 達成</div></div></div>
+<div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="班の達成率"></div>
+<div class="card-view-switch" hidden><div class="view-options" role="group" aria-label="ビンゴカードの表示切り替え"><button type="button" class="view-option" data-view="mission" aria-controls="grid" aria-pressed="false">ミッションモード</button><button type="button" class="view-option" data-view="art" aria-controls="grid" aria-pressed="true">イラストモード</button></div></div>
+<div class="card-scroll"><div class="card-turner" id="cardTurner"><div class="frame card-front" id="cardFront"><div class="grid" id="grid" aria-label="ビンゴカード"><span class="board-art-layer" aria-hidden="true"><img class="board-art-image" id="boardArt" src="/board-art/0-0.png" alt="" draggable="false"><span class="board-art-title">BINGO!</span></span></div></div>
+<div class="frame card-back" id="cardBack" hidden inert aria-hidden="true"><div class="reward-paper">
+ <img class="reward-icon" src="/icons/kadomatsu.png" alt="">
+ <div class="reward-heading">HAPPY NEW YEAR!</div>
+ <h2>お年玉バーチャル背景</h2>
+ <p>冬休み頑張ったね〜！</p>
+ <a class="reward-qr" id="rewardLink" target="_blank" rel="noopener noreferrer"><img id="rewardQr" alt="お年玉バーチャル背景のQRコード" width="270" height="270"></a>
+ <p class="reward-note">QRコードを読み取ってプレゼントを受け取ろう！</p><a class="reward-link" id="rewardTextLink" target="_blank" rel="noopener noreferrer">スマホで見ている人はこちら</a>
+ 
+</div></div></div></div>
+<div class="board-actions"><button type="button" class="action" id="shuffle">マスをシャッフルする</button><button type="button" class="action primary" id="flipCard" aria-controls="cardTurner" aria-pressed="false" hidden>カードを裏返す</button></div>
+<div class="foot"><div class="legend"><span><i></i>昨日まで</span><span><i class="gold"></i>今日</span></div><span id="message" role="status" aria-live="polite">マスを押してミッションの内容を確認できます。</span></div>
+
+</main>
+<dialog class="mission-dialog" id="missionDialog" aria-labelledby="dialogTitle">
+ <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="dialog-close" id="closeDialog" aria-label="閉じる">×</button></div>
+ <div id="dialogContent" class="dialog-content"></div>
+ <p class="dialog-status" id="dialogStatus" role="status" aria-live="polite"></p>
+</dialog>
+<script src="/season.js"></script>
+<script src="/live-data.js"></script>
+<script src="/card-preview.js"></script>
+</body></html>

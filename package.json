@@ -1,0 +1,35 @@
+{
+  "name": "aut-school-winter-bingo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 8787 --inspector-port 9230",
+    "dev:ui": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "wrangler d1 execute DB --local --file=seed/roster.sql",
+    "deploy": "npm run build && wrangler deploy --env production",
+    "dev:staging": "npm run build && wrangler dev --env staging --local --persist-to .wrangler/staging --ip 127.0.0.1 --port 8788 --inspector-port 9231",
+    "db:migrate:staging:local": "wrangler d1 migrations apply DB --env staging --local --persist-to .wrangler/staging",
+    "db:seed:staging:local": "wrangler d1 execute DB --env staging --local --persist-to .wrangler/staging --file=seed/roster.sql",
+    "deploy:staging": "npm run build && wrangler deploy --env staging"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.4.0",
+    "hono": "^4.13.27",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0",
+    "wrangler": "^4.173.1"
+  }
+}
