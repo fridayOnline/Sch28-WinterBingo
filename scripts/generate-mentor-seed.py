@@ -1,4 +1,4 @@
-"""Build the private mentor-only seed without copying student names to the output."""
+"""Build a derived mentor-only seed from the version-controlled nickname roster."""
 from pathlib import Path
 import sqlite3
 
@@ -10,7 +10,7 @@ db.executescript((root / "seed/roster.sql").read_text())
 def quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
-lines = ["-- Private mentor-only roster. Generated from seed/roster.sql."]
+lines = ["-- Generated mentor-only roster. Source: seed/roster.sql."]
 for table, columns, query in [
     ("groups", "id,name", "SELECT id,name FROM groups ORDER BY id"),
     ("members", "group_id,name,role", "SELECT group_id,name,role FROM members WHERE role='mentor' ORDER BY group_id,id"),
@@ -22,4 +22,4 @@ for table, columns, query in [
     lines.append(f"INSERT OR IGNORE INTO {table}({columns}) VALUES\n" +
                  ",\n".join("(" + ",".join(map(quote, row)) + ")" for row in rows) + ";")
 (root / "seed/mentors.sql").write_text("\n".join(lines) + "\n")
-print("Generated private mentor-only seed.")
+print("Generated mentor-only seed.")
