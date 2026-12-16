@@ -68,3 +68,63 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 - Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
+
+## アーキテクチャ図
+
+1環境分の構成。stagingとproductionは同じ構成で、Worker・D1・Durable Objectをそれぞれ別に持つ。
+
+```mermaid
+flowchart TB
+  subgraph Browser["ブラウザ（参加者・管理者）"]
+    Home["トップ画面<br/>src/main.tsx・home.tsx（React・R3F）"]
+    Card["班のビンゴカード<br/>public/card-preview.js"]
+    Admin["管理画面<br/>worker/admin.html"]
+    Live["public/live-data.js<br/>状態の取得・WebSocket接続"]
+    Home --> Live
+    Card --> Live
+  end
+
+  subgraph Cloudflare["Cloudflare"]
+    Assets["静的アセット<br/>dist/（Viteビルド成果物）"]
+    Router["Honoルーター（worker/index.ts）<br/>送信元検査・8KB制限・管理者認証"]
+    DO["Durable Object：BingoCoordinator<br/>更新の直列化・WebSocket・QR公開状態"]
+    D1[("D1（SQLite）<br/>groups・members・bingo_cards・missions")]
+    Secrets["Secrets<br/>ADMIN_PASSWORD・REWARD_URL"]
+    Migr["migrations/・seed/roster.sql<br/>スキーマと非公開名簿"]
+  end
+
+  Browser -->|"HTML・JS・画像"| Assets
+  Live -->|"/api/state・PATCH・/api/ws"| Router
+  Admin -->|"/api/admin/*（X-Admin-Password）"| Router
+  Router --> DO
+  DO -->|"D1 batchで一括書き込み"| D1
+  Secrets -.-> Router
+  Secrets -.-> DO
+  Migr -.-> D1
+  DO -.->|"invalidate"| Live
+```
+
+カード更新とリアルタイム同期の流れ。
+
+```mermaid
+sequenceDiagram
+  participant A as 操作した画面
+  participant W as Honoルーター
+  participant O as Durable Object
+  participant D as D1
+  participant B as 他の画面
+
+  A->>W: PATCH /api/groups/:id/card（expectedRevision・action）
+  W->>O: 転送
+  Note over O: 1件ずつ直列に処理
+  O->>D: 現在のrevisionを取得
+  alt revisionが一致しない
+    O-->>A: 409（別の端末で更新済み）
+    A->>W: GET /api/state で再取得
+  else 一致する
+    O->>D: batch（変更＋revision+1）
+    O-->>A: 更新後のstate
+    O-)B: WebSocketで invalidate（中身は送らない）
+    B->>W: GET /api/state で再取得
+  end
+```
