@@ -257,7 +257,7 @@ function applyTheme(){
  updateArt();
  const data=colors[themeKey];
  Object.entries(data).forEach(([k,v])=>{if(k!=='date')root.style.setProperty('--'+k.replace('paperTop','paper-top').replace('bingoSurface','bingo-surface').replace('revealBg','reveal-bg'),v)});
- document.getElementById('season').textContent=data.date;
+ document.getElementById('season').textContent='12.18 – 01.08  ('+['Christmas','New Year’s Eve','New Year'][mode]+')';
 }
 season.watch(next=>{selection=next;applyTheme()});
 updateArt();render();applyQr(live.state().qrPublished);

@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/board-art.css">
+<link rel="icon" type="image/png" href="/icons/gift.png">
 <style>
 :root{--bg:#fff0dc;--paper:#fffaf0;--paper-top:#fffdf5;--ink:#17583a;--main:#17613e;--edge:#104c30;--light:#408357;--accent:#c62e2c;--gold:#e6b44f;--empty:#e9d8bf;--line:#cab691;--hole:#f4e1c5;--shadow:#ae936947;--display:"Press Start 2P",monospace;--jp:"Zen Kaku Gothic New",system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--jp);font-weight:500}
@@ -16,7 +17,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;flex-wrap:wrap}
 .logo{font-family:var(--display);font-size:clamp(10px,2vw,13px);font-weight:400;line-height:1.6}
 .season{font-size:12px;color:var(--ink);font-weight:700}
-.summary{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 1px 13px}
+.summary{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 13px}
 h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing:.02em;margin:0 0 8px}
 .bingo-label{font-family:var(--display);color:var(--accent);font-size:clamp(10px,2.6vw,14px);line-height:1.5}
 .percent{text-align:right;font-family:var(--display);font-size:clamp(20px,5vw,34px);line-height:1.2}
@@ -89,7 +90,10 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 .mission-view .slot .face{transition:background .18s ease-out}
 .mission-view .slot.complete:hover .face{filter:brightness(1.035)}
 @media(max-width:480px){.card-view-switch{justify-content:center;margin-bottom:12px}.view-options{width:100%}.view-option{flex:1;padding:0 9px}.mission-view .slot.complete .face{gap:2px;padding:2px 1px}.mission-view .slot.complete .cell-status{font-size:9px}}
-.logo{display:flex;align-items:center;gap:9px}.logo img{width:26px;height:26px;image-rendering:pixelated;flex:none}
+.logo{display:flex;align-items:center;gap:9px}.brand-text{display:block;transform:translateY(.125em)}
+.summary h1{margin-left:-.04em}
+.bingo-label{padding-left:.125em;transform-origin:left center}
+.logo img{width:26px;height:26px;image-rendering:pixelated;flex:none}
 /* Native modal: one accessible surface for registration, details and confirmation. */
 .mission-dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:25px 26px 24px;max-width:min(480px,calc(100% - 32px));width:100%;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 12px 44px #00000025;font-family:var(--jp)}
 .mission-dialog[open]{animation:dialog-in .2s ease-out both}
@@ -149,7 +153,7 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 </head><body>
 <div id="loadState" role="status" style="padding:24px;text-align:center">読み込み中…</div>
 <main class="preview" id="winter-bingo-preview" hidden>
-<nav><a class="logo" href="/" style="color:inherit;text-decoration:none"><img id="brandIcon" src="/icons/gift.png" alt="">WINTER BINGO!</a><div class="season" id="season">12.18–12.25　Christmas</div></nav>
+<nav><a class="logo" href="/" style="color:inherit;text-decoration:none"><img id="brandIcon" src="/icons/gift.png" alt=""><span class="brand-text">WINTER BINGO!</span></a><div class="season" id="season">12.18–12.25　Christmas</div></nav>
 <div class="summary"><div><h1 id="groupName">A班</h1><div class="bingo-label" id="bingoLabel">1 BINGO</div></div><div><div class="percent" id="percentage">48%</div><div class="count" id="count">12 / 25 達成</div></div></div>
 <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="班の達成率"></div>
 <div class="card-view-switch" hidden><div class="view-options" role="group" aria-label="ビンゴカードの表示切り替え"><button type="button" class="view-option" data-view="mission" aria-controls="grid" aria-pressed="false">ミッションモード</button><button type="button" class="view-option" data-view="art" aria-controls="grid" aria-pressed="true">イラストモード</button></div></div>

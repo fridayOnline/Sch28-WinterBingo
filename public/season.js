@@ -49,5 +49,17 @@
     };
   }
 
+  // Share the same seasonal icon across tabs, including live staging previews.
+  watch(selection => {
+    let icon = global.document.querySelector('link[rel="icon"]');
+    if (!icon) {
+      icon = global.document.createElement('link');
+      icon.rel = 'icon';
+      icon.type = 'image/png';
+      global.document.head.append(icon);
+    }
+    icon.href = '/icons/' + ['gift', 'snowman', 'kadomatsu'][selection.mode] + '.png';
+  });
+
   global.WinterBingoSeason = Object.freeze({ resolve, url, watch });
 })(window);
