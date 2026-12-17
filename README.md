@@ -13,7 +13,9 @@ npm run dev
 
 - ビンゴ: http://127.0.0.1:8787/
 - 管理者画面: http://127.0.0.1:8787/admin.html
-- 初期状態は11班・各25マス（すべて未登録）。メンター11名、メンバー36名が作成者・達成者の選択肢になる。
+- 初期表示は11班・各25マス（すべて未登録）。メンター11名、メンバー36名が作成者・達成者の選択肢になる。
+- 管理画面 `/admin` の「CMCA班を反映する」でピナ班の次にCMCA班（りょう・めるつ・おかゆ）を表示する。3人は通常のメンバーで、管理者権限は付与しない。
+- 「CMCA班の参加を取り消す」で一覧・ランキング・集計から外れる。ミッションと達成履歴は再参加時に復元される。全体・今日の達成率の分母は参加時300マス、不参加時275マス。
 - 同じローカルサーバーを複数タブで開けば同期を確認できる。
 - DB は .wrangler/state に保存。再起動してもデータを保持。seed は班名・ニックネーム・役割を更新し、ミッションを保持する。
 - UIのみのHMR開発は上記のWorkerサーバーを起動したまま別ターミナルで npm run dev:ui を実行。Vite の /api はローカルWorkerへ転送する。
@@ -29,10 +31,10 @@ cp .dev.vars.example .dev.vars
 
 | 環境 | 起動コマンド | 保存先・DB | 名簿 |
 | --- | --- | --- | --- |
-| ローカル開発 | `npm run dev` | `.wrangler/state` | 全47名 |
-| ローカルのメンターテスト | `npm run dev:staging` | `.wrangler/staging` | 全47名 |
-| Cloudflareテスト | `npm run deploy:staging` | winter-bingo-staging | 全47名 |
-| Cloudflare本番 | `npm run deploy` | winter-bingo-production | 全47名 |
+| ローカル開発 | `npm run dev` | `.wrangler/state` | 通常47名＋CMCA班3名 |
+| ローカルのメンターテスト | `npm run dev:staging` | `.wrangler/staging` | 通常47名＋CMCA班3名 |
+| Cloudflareテスト | `npm run deploy:staging` | winter-bingo-staging | 通常47名＋CMCA班3名 |
+| Cloudflare本番 | `npm run deploy` | winter-bingo-production | 通常47名＋CMCA班3名 |
 
 ローカルのテスト用DBは次の手順で初期化する。既存の開発DBと進捗は保持される。
 
@@ -70,7 +72,7 @@ stagingのDB作成・デプロイは実施済み。`wrangler.jsonc` の `env.sta
 - DESIGN.md: 確定済みのUIデザイン基準（1.11）
 - SYSTEM.md: 本番用のDB・API・リアルタイム同期・実装上の制約
 - migrations/0001_initial.sql: 4テーブルのDB定義
-- seed/roster.sql: 11班47名のニックネーム入り初期名簿。GitHubに含まれ、clone後にそのままDB初期化に利用できる
+- seed/roster.sql: 12班50名のニックネーム入り初期名簿。GitHubに含まれ、clone後にそのままDB初期化に利用できる
 
 ## 検証状況
 ローカルの実際のD1/Worker/DOエミュレータで11班47名・初期空マス、登録、他班拒否、同時編集の競合検知、達成・取り消し、編集リセット、シャッフル時の達成日時維持、削除、QR公開/非公開と管理者認証、WebSocket通知を確認。TypeScript検査とViteビルドも成功。本番Cloudflare・実端末での接続とQR読み取りは未検証。

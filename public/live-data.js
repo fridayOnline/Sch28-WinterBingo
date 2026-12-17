@@ -58,6 +58,6 @@
     ready,refresh,mutate,request,signal,state:()=>state,
     groups:()=>state?.groups||[],
     read:(id)=>state?.groups.find(g=>g.id===id),
-    art:(id,mode)=>'/board-art/'+([0,1,2].includes(Number(mode))?Number(mode):0)+'-'+Math.max(0,Math.min(10,id.charCodeAt(0)-65))+'.png'
+    art:(id,mode)=>'/board-art/'+([0,1,2].includes(Number(mode))?Number(mode):0)+'-'+Math.max(0,Math.min(11,id.charCodeAt(0)-65))+'.png'
   };
 })();

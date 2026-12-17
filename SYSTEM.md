@@ -13,7 +13,7 @@
 
 | テーブル | カラム | 型・役割 |
 |---|---|---|
-| groups | id / name | TEXT主キー（A〜K）/ 班名 |
+| groups | id / name | TEXT主キー（A〜L）/ 班名 |
 | members | id / roster_key / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
 | bingo_cards | id / group_id / card_number / revision | INTEGER主キー / 所属 / カード番号 / 同時更新検出 |
 | missions | id / bingo_card_id / group_id / position | INTEGER主キー / カード / 所属 / 0〜24のマス位置 |
@@ -21,7 +21,7 @@
 | missions | completed_by / completed_at | 達成者ID・UTC達成日時（未達成時NULL） |
 | missions | created_at / updated_at | UTC日時 |
 
-- 全11班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
+- 全12班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
 - bingo_cards と missions を分離。複数カードの追加は現段階では未実装だが、card_number を追加して同じgroup_idに保存できる。初期APIは1枚目限定。将来の達成率は全カードの達成マス数÷25×100で拡張する。
 - 作成者・達成者の同班所属は複合外部キーでも制約。達成日時と達成者は同時にNULL/非NULL。
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
@@ -55,7 +55,7 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 - フロントエンドは以前と同じく現在のシーズンを選択（過去シーズンの表示クエリは見た目のみ変更）。
 
 ## 運用・残項目
-- 11班分のカード・33種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
+- 12班分のカード・36種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
 - 本番の管理者パスワード・背景URLは未設定。正式なQRはURLからサーバー生成。
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
@@ -64,7 +64,7 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 ## 環境分離
 
 - 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
-- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から11班47名を登録する。
+- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から12班50名を登録する。
 - Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
@@ -72,3 +72,9 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 名簿の同期は固定の roster_key を使ったUPSERTで行う。0002_roster_keys.sql は既存の数値IDを保持してキーを付与する。名前・役割と班名の更新でミッションの参照や日時は変更しない。省略行の削除は行わない。更新後のクライアントは再読み込みで新しい名簿を取得する。
 
 デプロイスクリプトはビルド成功後に対象環境のdb:syncを実行し、同期成功後にWorkerを公開する。同期の失敗はデプロイを停止する。DB更新とWorker公開は別操作のため、公開失敗時も完了済みのDB更新は保持される。
+
+## CMCA班の参加管理
+
+管理者認証付きの `PUT /api/admin/cmca` に `{"enabled":true}` または `{"enabled":false}` を送る。環境ごとの BingoCoordinator が `cmcaEnabled` を永続化し、未設定時は不参加とする。名簿同期で参加状態は変わらない。
+
+不参加時は班Lを配信対象から除外し、カード更新は404で拒否する。テスト用の進捗初期化とサンプル作成も非参加の班には適用しない。変更はWebSocket経由で通知し、参加取り消し時に開いていた班Lのカードは一覧に戻す。

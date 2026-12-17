@@ -92,6 +92,7 @@ async function applyQr(published){
 flipCard.addEventListener('click',()=>{if(!busy&&qrPublished)flip(!flipped)});
 const dialog=document.getElementById('missionDialog'),dialogTitle=document.getElementById('dialogTitle'),dialogContent=document.getElementById('dialogContent'),dialogStatus=document.getElementById('dialogStatus');
 function refreshBoard(){
+ if(!live.read(groupId)){location.replace('/#groups');return}
  applyQr(live.state().qrPublished);
  if(busy||dialog.open){pendingSync=true;return}
  pendingSync=false;loadBoard();render();

@@ -12,7 +12,8 @@ INSERT INTO groups(id,name) VALUES
  ('H','さとたい班'),
  ('I','アンビ班'),
  ('J','いのべえ班'),
- ('K','ピナ班')
+ ('K','ピナ班'),
+ ('L','CMCA班')
 ON CONFLICT(id) DO UPDATE SET name=excluded.name;
 INSERT INTO members(roster_key,group_id,name,role) VALUES
  ('A-01','A','くどう','mentor'),
@@ -61,6 +62,9 @@ INSERT INTO members(roster_key,group_id,name,role) VALUES
  ('K-01','K','ピナ','mentor'),
  ('K-02','K','茄子夫','member'),
  ('K-03','K','ミラト','member'),
- ('K-04','K','ほうえい','member')
+ ('K-04','K','ほうえい','member'),
+ ('L-01','L','りょう','member'),
+ ('L-02','L','めるつ','member'),
+ ('L-03','L','おかゆ','member')
 ON CONFLICT(roster_key) DO UPDATE SET group_id=excluded.group_id,name=excluded.name,role=excluded.role;
 INSERT OR IGNORE INTO bingo_cards(group_id,card_number) SELECT id,1 FROM groups;

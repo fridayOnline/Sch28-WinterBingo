@@ -10,6 +10,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "npm run db:sync:local",
     "deploy": "npm run build && npm run db:sync:production && wrangler deploy --env production",
+    "predev:staging": "npm run db:sync:staging:local",
     "dev:staging": "npm run build && wrangler dev --env staging --local --persist-to .wrangler/staging --ip 127.0.0.1 --port 8788 --inspector-port 9231",
     "db:migrate:staging:local": "wrangler d1 migrations apply DB --env staging --local --persist-to .wrangler/staging",
     "db:seed:staging:local": "npm run db:sync:staging:local",
