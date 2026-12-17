@@ -4,7 +4,8 @@ import sqlite3
 
 root = Path(__file__).resolve().parent.parent
 db = sqlite3.connect(":memory:")
-db.executescript((root / "migrations/0001_initial.sql").read_text())
+for migration in sorted((root / "migrations").glob("*.sql")):
+    db.executescript(migration.read_text())
 db.executescript((root / "seed/roster.sql").read_text())
 
 def quote(value):

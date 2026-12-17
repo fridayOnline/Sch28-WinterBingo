@@ -14,7 +14,7 @@
 | テーブル | カラム | 型・役割 |
 |---|---|---|
 | groups | id / name | TEXT主キー（A〜K）/ 班名 |
-| members | id / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
+| members | id / roster_key / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
 | bingo_cards | id / group_id / card_number / revision | INTEGER主キー / 所属 / カード番号 / 同時更新検出 |
 | missions | id / bingo_card_id / group_id / position | INTEGER主キー / カード / 所属 / 0〜24のマス位置 |
 | missions | title / creator_id | TEXT内容 / 作成者ID |
@@ -68,3 +68,5 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 - Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
+
+名簿の同期は固定の roster_key を使ったUPSERTで行う。0002_roster_keys.sql は既存の数値IDを保持してキーを付与する。名前・役割と班名の更新でミッションの参照や日時は変更しない。省略行の削除は行わない。更新後のクライアントは再読み込みで新しい名簿を取得する。
