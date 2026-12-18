@@ -1,4 +1,10 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Winter Bingo! — 管理者</title><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}body{font-family:"Zen Kaku Gothic New",system-ui,sans-serif;margin:0;background:#fff4e5;color:#304c3e}main{max-width:540px;padding:32px 24px;margin:auto}nav a{font:400 13px/1.6 "Press Start 2P",monospace;color:inherit;text-decoration:none}h1{font-size:27px;margin:40px 0 20px}section{border-top:1px solid #d5c5b4;padding-top:20px}h2{font-size:20px}.row{display:flex;gap:12px;align-items:center;justify-content:space-between}.pill{border-radius:99px;border:1px solid #304c3e;padding:12px 18px;background:#304c3e;color:white;font:700 15px "Zen Kaku Gothic New",sans-serif;cursor:pointer}.pill:disabled{opacity:.6}label{display:grid;gap:6px;font-weight:700;margin:20px 0}input{padding:10px;border:1px solid #d5c5b4;background:#fffaf1;color:inherit;border-radius:5px;font-size:16px}p{line-height:1.6}.notice{font-size:14px}dialog{width:min(380px,calc(100% - 32px));padding:24px;background:#fffaf1;color:inherit;border:1px solid #d5c5b4;border-radius:12px}dialog::backdrop{background:#20342866}dialog h2{margin:0}dialog input{width:100%}[data-season][aria-pressed="true"]{outline:3px solid #c9aa60;outline-offset:2px}#test-controls button{margin:4px}#test-controls{margin-top:28px}</style><link rel="icon" type="image/png" href="/icons/gift.png"></head><body><main><nav><a href="/">WINTER BINGO!</a></nav><h1>管理者</h1><section id="controls" hidden><div class="row"><h2>QRコードの公開</h2><strong id="state">読み込み中</strong></div><p class="notice">公開すると全班のビンゴカードに「カードを裏返す」が表示されます。</p><form id="form"><button class="pill" id="toggle" disabled>読み込み中</button></form><p id="status" role="status" aria-live="polite"></p></section>
+<section id="second-card" hidden>
+<div class="row"><h2>2枚目のビンゴカード</h2><strong id="second-state"></strong></div>
+<p class="notice">公開すると参加中の全班が2枚目を使えます。非公開にするとランキングの集計から外れ、進捗は保存されます。</p>
+<button class="pill" type="button" id="second-toggle" disabled></button>
+<p id="second-status" role="status"></p>
+</section>
 <section id="cmca" hidden>
 <div class="row"><h2>CMCA班</h2><strong id="cmca-state"></strong></div>
 <p class="notice">りょう・めるつ・おかゆの班を一覧と集計に加えます。取り消してもミッションと達成状況は残ります。</p>
@@ -66,8 +72,8 @@ document.getElementById('login-form').addEventListener('submit', async event => 
 });
 let published=null;const state=document.getElementById('state'),button=document.getElementById('toggle'),status=document.getElementById('status');
 function render(){state.textContent=published?'公開中':'非公開';button.textContent=published?'非公開にする':'公開する';button.disabled=false}
-async function load(){try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('取得に失敗しました。');const data=await r.json();document.querySelector('link[rel="icon"]').href='/icons/'+['gift','snowman','kadomatsu'][data.testSeason ?? window.WinterBingoSeason.resolve().mode]+'.png';published=data.qrPublished;renderCmca(data.cmcaEnabled);document.getElementById('test-controls').hidden=!password||!data.testControls;document.querySelectorAll('[data-season]').forEach(b=>b.setAttribute('aria-pressed',String(JSON.parse(b.dataset.season)===data.testSeason)));render()}catch(e){state.textContent='取得失敗';status.textContent=e.message}}
-document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();if(published===null||button.disabled)return;if(!confirm(published?'QRコードを非公開にしますか？':'QRコードを全班に公開しますか？'))return;button.disabled=true;status.textContent='更新中…';try{const r=await fetch('/api/admin/qr',{method:'PUT',headers:{'Content-Type':'application/json','X-Admin-Password':password},body:JSON.stringify({published:!published})});const data=await r.json();if(!r.ok)throw Error(data.error);published=data.qrPublished;renderCmca(data.cmcaEnabled);status.textContent='更新しました。';e.target.reset()}catch(e){status.textContent=e.message}finally{render()}});
+async function load(){try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('取得に失敗しました。');const data=await r.json();document.querySelector('link[rel="icon"]').href='/icons/'+['gift','snowman','kadomatsu'][data.testSeason ?? window.WinterBingoSeason.resolve().mode]+'.png';published=data.qrPublished;renderSecondCard(data.secondCardPublished);renderCmca(data.cmcaEnabled);document.getElementById('test-controls').hidden=!password||!data.testControls;document.querySelectorAll('[data-season]').forEach(b=>b.setAttribute('aria-pressed',String(JSON.parse(b.dataset.season)===data.testSeason)));render()}catch(e){state.textContent='取得失敗';status.textContent=e.message}}
+document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();if(published===null||button.disabled)return;if(!confirm(published?'QRコードを非公開にしますか？':'QRコードを全班に公開しますか？'))return;button.disabled=true;status.textContent='更新中…';try{const r=await fetch('/api/admin/qr',{method:'PUT',headers:{'Content-Type':'application/json','X-Admin-Password':password},body:JSON.stringify({published:!published})});const data=await r.json();if(!r.ok)throw Error(data.error);published=data.qrPublished;status.textContent='更新しました。';e.target.reset()}catch(e){status.textContent=e.message}finally{render()}});
 const cmcaButton = document.getElementById('cmca-toggle');
 const cmcaStatus = document.getElementById('cmca-status');
 let cmcaEnabled = false;
@@ -99,6 +105,37 @@ cmcaButton.onclick = async () => {
     cmcaButton.disabled = false;
   }
 };
+const secondButton = document.getElementById('second-toggle');
+const secondStatus = document.getElementById('second-status');
+let secondPublished = false;
+function renderSecondCard(published) {
+  secondPublished = published;
+  document.getElementById('second-card').hidden = !password;
+  document.getElementById('second-state').textContent = published ? '公開中' : '非公開';
+  secondButton.textContent = published ? '2枚目を非公開にする' : '2枚目を公開する';
+  secondButton.disabled = testing;
+}
+secondButton.onclick = async () => {
+  if (testing) return;
+  testing = true;
+  secondButton.disabled = true;
+  secondStatus.textContent = '更新中…';
+  try {
+    const response = await fetch('/api/admin/second-card', {
+      method: 'PUT', headers: {'Content-Type':'application/json','X-Admin-Password':password},
+      body: JSON.stringify({published: !secondPublished})
+    });
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || '更新できませんでした。');
+    renderSecondCard(data.secondCardPublished);
+    secondStatus.textContent = '更新しました。';
+  } catch (error) {
+    secondStatus.textContent = error.message;
+  } finally {
+    testing = false;
+    secondButton.disabled = false;
+  }
+};
 let testing = false;
 document.querySelectorAll('[data-test],[data-season]').forEach(control => {
   control.addEventListener('click', async () => {
@@ -106,7 +143,7 @@ document.querySelectorAll('[data-test],[data-season]').forEach(control => {
     const action = control.dataset.test || 'season';
     if (action !== 'season' && !confirm('参加中の班のミッションと達成状況を置き換えます。実行しますか？')) return;
     testing = true;
-    const buttons = document.querySelectorAll('#controls button,#test-controls button,#cmca button');
+    const buttons = document.querySelectorAll('#controls button,#test-controls button,#cmca button,#second-card button');
     buttons.forEach(button => button.disabled = true);
     const output = document.getElementById('test-status');
     output.textContent = '更新中…';

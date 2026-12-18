@@ -49,7 +49,7 @@
     try{
       const next=await request('/api/groups/'+encodeURIComponent(groupId)+'/card',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)});
       apply(next);return state;
-    }catch(e){if(e.status===409)await refresh().catch(()=>{});throw e}
+    }catch(e){if(e.status===409||e.status===404)await refresh().catch(()=>{});throw e}
   }
   const ready=refresh().then(s=>{connect();return s});
   // The consuming page reports initial disconnection; avoid an unhandled rejection.

@@ -40,6 +40,7 @@ button{font-family:var(--body);border-radius:999px;min-height:44px}
 .rank-bar{display:block;height:7px;background:var(--empty);max-width:100%;overflow:hidden}
 .rank-bar i{display:block;background:var(--primary);height:100%;border-top:2px solid #ffffff40;transition:width .2s}
 .rank-score{display:flex;align-items:baseline;gap:6px;justify-content:end}
+.rank-score.over-complete{color:var(--accent)}
 .rank-score strong{font:400 clamp(13px,1.7vw,19px)/1 var(--display);white-space:nowrap}
 .rank-score span{font:400 clamp(9px,1vw,11px)/1 var(--display);white-space:nowrap}
 /* Reveal board: fixed seasonal artwork, concealed by opaque, raised tiles. */

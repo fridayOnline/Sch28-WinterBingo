@@ -142,8 +142,12 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 .reward-paper .reward-note,.reward-link,.reward-paper small{font-size:clamp(9px,1.7vw,13px)}
 .reward-link{color:var(--main);text-underline-offset:3px;font-weight:700}
 .reward-paper small{opacity:.8}
-.board-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.board-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:15px}
 .board-actions .action{font-size:14px}
+.card-switch{display:flex;gap:4px;margin-left:auto}
+.card-switch .action[aria-pressed="true"]{background:var(--main);color:var(--paper)}
+.board-actions #flipCard{order:3;flex-basis:100%}
+@media(max-width:480px){.board-actions{gap:6px}.board-actions .action{font-size:12px;padding:8px 10px}}
 @media(max-width:480px){.reward-paper{gap:5px;padding:7px}.reward-qr{width:41%}.reward-paper h2{font-size:16px}.reward-icon{width:26px}.board-actions{margin-top:8px}}
 @keyframes shuffled{from{opacity:.5}to{opacity:1}}
 .grid.shuffled{animation:shuffled .25s ease-out both}
@@ -167,7 +171,7 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
  <p class="reward-note">QRコードを読み取ってプレゼントを受け取ろう！</p><a class="reward-link" id="rewardTextLink" target="_blank" rel="noopener noreferrer">スマホで見ている人はこちら</a>
  
 </div></div></div></div>
-<div class="board-actions"><button type="button" class="action" id="shuffle">マスをシャッフルする</button><button type="button" class="action primary" id="flipCard" aria-controls="cardTurner" aria-pressed="false" hidden>カードを裏返す</button></div>
+<div class="board-actions"><button type="button" class="action" id="shuffle">マスをシャッフルする</button><div class="card-switch" id="cardSwitch" role="group" aria-label="ビンゴカードの選択" hidden><button type="button" class="action" data-card="1" aria-pressed="true">1枚目</button><button type="button" class="action" data-card="2" aria-pressed="false">2枚目</button></div><button type="button" class="action primary" id="flipCard"  aria-controls="cardTurner" aria-pressed="false" hidden>カードを裏返す</button></div>
 <div class="foot"><div class="legend"><span><i></i>昨日まで</span><span><i class="gold"></i>今日</span></div><span id="message" role="status" aria-live="polite">マスを押してミッションの内容を確認できます。</span></div>
 
 </main>
