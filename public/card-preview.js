@@ -178,10 +178,10 @@ shuffleButton.addEventListener('click',()=>{
  if(busy||flipped)return;
  show('マスをシャッフルする',node('p','ミッションと達成状態をそのままに、25マスの位置をランダムに入れ替えます。ビンゴのライン数が変わることがあります。'),actionRow(action('キャンセル',closeModal),action('シャッフルする',shuffleBoard,'primary')));
 });
-function flash(newLines,missionId){let each=new Set(newLines.flatMap(n=>lines[n]));let i=0;each.forEach(n=>{let el=cells[n];el.classList.remove('flash');el.style.setProperty('--flash-delay',Math.min(i++*38,180)+'ms');el.classList.add('flash')});bingoLabel.classList.add('celebrate');msg.textContent=completed.size===25?'全マス達成！ 絵が完成しました！':'BINGO!　新しいラインが完成！';queue(()=>{each.forEach(n=>cells[n].classList.remove('flash'));bingoLabel.classList.remove('celebrate');offerShare(missionId);lock(false)},780)}
+function flash(newLines){let each=new Set(newLines.flatMap(n=>lines[n]));let i=0;each.forEach(n=>{let el=cells[n];el.classList.remove('flash');el.style.setProperty('--flash-delay',Math.min(i++*38,180)+'ms');el.classList.add('flash')});bingoLabel.classList.add('celebrate');msg.textContent=completed.size===25?'全マス達成！ 絵が完成しました！':'BINGO!　新しいラインが完成！';queue(()=>{each.forEach(n=>cells[n].classList.remove('flash'));bingoLabel.classList.remove('celebrate');lock(false)},780)}
 async function toggle(i,achiever=items[i]?.author){
  if(busy||!items[i])return false;
- const el=cells[i],before=currentLines(),wasDone=completed.has(i),oldRev=revision,missionId=items[i].id;
+ const el=cells[i],before=currentLines(),wasDone=completed.has(i),oldRev=revision;
  const achieverId=board.members.find(m=>m.name===achiever)?.id;
  if(!await commit({action:wasDone?'undo':'complete',position:i,achieverId}))return false;
  closeModal();
@@ -192,7 +192,7 @@ async function toggle(i,achiever=items[i]?.author){
  }
  el.classList.add('animating','filling');
  queue(()=>{el.classList.remove('animating','filling');render();msg.textContent='ミッション達成！';el.classList.add('reveal');queue(()=>el.classList.remove('reveal'),190);
- const newLines=currentLines().filter(x=>!before.includes(x));if(newLines.length)flash(newLines,missionId);else{offerShare(missionId);lock(false)}},430);
+ const newLines=currentLines().filter(x=>!before.includes(x));if(newLines.length)flash(newLines);else lock(false)},430);
  return true;
 }
 // Modal flow. All text from a mission is assigned through textContent, never HTML.
@@ -227,29 +227,9 @@ function detailMeta(i){
 }
 function openMission(i){
  if(!items[i])return openEditor(i);
- const done=completed.has(i),missionId=items[i].id;
+ const done=completed.has(i);
  show('ミッション',node('h3',items[i].title,'dialog-mission'),detailMeta(i),
-   ...(done?[actionRow(action('Facebookに共有',()=>openShare(missionId)))]:[]),
    actionRow(action('編集する',()=>openEditor(i)),action(done?'達成を取り消す':'達成する',()=>confirmCompletion(i),done?'danger':'primary')));
-}
-// The next message replaces this button, so it only offers the latest completion.
-function offerShare(missionId){msg.append(' ',action('Facebookに共有',()=>openShare(missionId),'action'))}
-// Missions are found by id: a shuffle or undo on another device can change what a cell holds.
-function openShare(missionId){
- if(busy)return;
- if(pendingSync){pendingSync=false;loadBoard();render()}
- const i=items.findIndex(m=>m?.id===missionId);
- if(!completed.has(i)){closeModal();msg.textContent='このミッションは、いま達成済みではありません。';return}
- const post=node('textarea');post.rows=7;
- post.value=window.WinterBingoShare.text({group:seed.name,achiever:achievers[i]||items[i].author,title:items[i].title,percent:window.WinterBingoShare.percentForPost(live.read(groupId),cardNumber),
-   bingos:currentLines().length,season:selection.mode,url:location.origin+season.url('/card-preview.html',{group:groupId},selection)});
- const copy=async()=>{
-   try{await navigator.clipboard.writeText(post.value);dialogStatus.textContent='コピーしたよ！'}
-   catch{post.select();dialogStatus.textContent='文章を選択したよ。長押し（またはCtrl/⌘+C）でコピーしてね！'}
- };
- // Open in the same click without waiting for the copy, or browsers block the new tab.
- const open=()=>{copy();window.open(window.WinterBingoShare.groupUrl,'_blank','noopener')};
- show('Facebookに共有',field('投稿する文章（自由に書き換えられるよ！）',post),node('p','コピーした文章をグループの入力欄に貼り付けてね！','dialog-note'),actionRow(action('内容をコピー',copy),action('グループを開く ↗',open,'primary')));
 }
 function openEditor(i){
  const previous=items[i],form=node('form','','dialog-form');

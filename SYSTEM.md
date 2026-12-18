@@ -27,45 +27,6 @@
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
 - シャッフルは全25マスの順列を生成。衝突を避けて同一トランザクション内で行を並べ替え、id・作成者・達成者・達成日時を保持する。成立ライン数のみ再計算される。
 
-テーブルの関係（ER図）。missions が group_id を持ち、作成者・達成者が同じ班であることを複合外部キーで保証する。
-
-```mermaid
-erDiagram
-  GROUPS ||--o{ MEMBERS : "所属する"
-  GROUPS ||--o{ BINGO_CARDS : "持つ"
-  BINGO_CARDS ||--o{ MISSIONS : "最大25マス"
-  MEMBERS ||--o{ MISSIONS : "作成する"
-  MEMBERS |o--o{ MISSIONS : "達成する"
-  GROUPS {
-    text id PK "A〜L（LはCMCA班）"
-    text name UK "班名"
-  }
-  MEMBERS {
-    int id PK
-    text group_id FK
-    text name "班内で一意"
-    text role "mentor / member"
-  }
-  BINGO_CARDS {
-    int id PK
-    text group_id FK
-    int card_number "1または2"
-    int revision "同時更新の検出"
-  }
-  MISSIONS {
-    int id PK
-    int bingo_card_id FK
-    text group_id FK
-    int position "0〜24"
-    text title "1〜120文字"
-    int creator_id FK "同じ班"
-    int completed_by FK "未達成ならNULL"
-    text completed_at "達成者と同時にNULL"
-    text created_at
-    text updated_at
-  }
-```
-
 ## API
 すべて同じオリジン。JSON、Cache-Control: no-store。未知/不正の操作は400/404、競合は409、未認証の管理者操作は401。
 
@@ -86,28 +47,8 @@ PATCH body: expectedRevision（現在のカードrevision）と action。cardNum
 - shuffle: 追加フィールド不要。
 成功時は更新済みの state を返す。競合時は最新データを再取得し、古い操作は適用しない。
 
-マスの状態遷移。どの操作も成功すると revision が1増える。達成できるのは作成者のみ（JST 2027/1/8 は同じ班の誰でも可）。
-
-```mermaid
-stateDiagram-v2
-  direction LR
-  state "未登録（行なし）" as Empty
-  state "未達成" as Open
-  state "達成済み" as Done
-  [*] --> Empty
-  Empty --> Open: 登録（save）
-  Open --> Done: 達成（complete）
-  Done --> Open: 取り消し（undo）／内容・作成者の編集（save）
-  Open --> Empty: 削除（delete）
-  Done --> Empty: 削除（delete）
-  note right of Done
-    シャッフルは位置だけを入れ替え、状態・達成者・達成日時を保持
-  end note
-```
-
 ## リアルタイム同期
 - 初回は /api/state。
-- /api/state はDOがD1から読んだ結果をメモリに保持し、DO経由の書き込み・JSTの日付変更・DO再起動まで使い回す（D1の読み取り量を抑えるため）。`wrangler d1 execute` などDOを通さない変更は、その時点まで画面に出ない。
 - 更新正常コミット後のみ全クライアントに invalidate を送る。受け取った画面はデータを再取得してランキング・カード・達成率を再計算。
 - 再接続・タブ復帰・日付変更時に再取得。ブラウザに進捗を保存しない。
 - 受信タイミングの競合による古い変更を revision で排除。通信失敗時は完了扱いにしない。
@@ -119,8 +60,7 @@ stateDiagram-v2
 - 管理者パスワードと背景URLは環境別のWorker Secretで管理する。正式なQRはURLからサーバー生成。
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
-- 本番デプロイと複数実機のブラウザ動作検証、追加カード、活動履歴グラフは未実施。G〜K班の登録と名簿の設定は本資料のseedで行う。
-- 達成のFacebook共有は、投稿文のコピーと指定グループを開く操作だけをブラウザ内で行う（`public/share.js`）。自動投稿はせず、APIとDBも使わない。スマートフォンのFacebookアプリへの遷移と貼り付けは実機で未検証。
+- 本番デプロイと複数実機のブラウザ動作検証、追加カード、活動履歴グラフ、Facebook共有は未実施。G〜K班の登録と名簿の設定は本資料のseedで行う。
 
 ## 環境分離
 
@@ -139,63 +79,3 @@ stateDiagram-v2
 管理者認証付きの `PUT /api/admin/cmca` に `{"enabled":true}` または `{"enabled":false}` を送る。環境ごとの BingoCoordinator が `cmcaEnabled` を永続化し、未設定時は不参加とする。名簿同期で参加状態は変わらない。
 
 不参加時は班Lを配信対象から除外し、カード更新は404で拒否する。テスト用の進捗初期化とサンプル作成も非参加の班には適用しない。変更はWebSocket経由で通知し、参加取り消し時に開いていた班Lのカードは一覧に戻す。
-
-## アーキテクチャ図
-
-1環境分の構成。stagingとproductionは同じ構成で、Worker・D1・Durable Objectをそれぞれ別に持つ。
-
-```mermaid
-flowchart TB
-  subgraph Browser["ブラウザ（参加者・管理者）"]
-    Home["トップ画面<br/>src/main.tsx・home.tsx（React・R3F）"]
-    Card["班のビンゴカード<br/>public/card-preview.js"]
-    Admin["管理画面<br/>worker/admin.html"]
-    Live["public/live-data.js<br/>状態の取得・WebSocket接続"]
-    Home --> Live
-    Card --> Live
-  end
-
-  subgraph Cloudflare["Cloudflare"]
-    Assets["静的アセット<br/>dist/（Viteビルド成果物）"]
-    Router["Honoルーター（worker/index.ts）<br/>送信元検査・8KB制限・管理者認証"]
-    DO["Durable Object：BingoCoordinator<br/>更新の直列化・WebSocket・QR公開状態"]
-    D1[("D1（SQLite）<br/>groups・members・bingo_cards・missions")]
-    Secrets["Secrets<br/>ADMIN_PASSWORD・REWARD_URL"]
-    Migr["migrations/・seed/roster.sql<br/>スキーマと名簿"]
-  end
-
-  Browser -->|"HTML・JS・画像"| Assets
-  Live -->|"/api/state・PATCH・/api/ws"| Router
-  Admin -->|"/api/admin/*（X-Admin-Password）"| Router
-  Router --> DO
-  DO -->|"D1 batchで一括書き込み"| D1
-  Secrets -.-> Router
-  Secrets -.-> DO
-  Migr -.-> D1
-  DO -.->|"invalidate"| Live
-```
-
-カード更新とリアルタイム同期の流れ。
-
-```mermaid
-sequenceDiagram
-  participant A as 操作した画面
-  participant W as Honoルーター
-  participant O as Durable Object
-  participant D as D1
-  participant B as 他の画面
-
-  A->>W: PATCH /api/groups/:id/card（expectedRevision・action）
-  W->>O: 転送
-  Note over O: 1件ずつ直列に処理
-  O->>D: 現在のrevisionを取得
-  alt revisionが一致しない
-    O-->>A: 409（別の端末で更新済み）
-    A->>W: GET /api/state で再取得
-  else 一致する
-    O->>D: batch（変更＋revision+1）
-    O-->>A: 更新後のstate
-    O-)B: WebSocketで invalidate（中身は送らない）
-    B->>W: GET /api/state で再取得
-  end
-```
