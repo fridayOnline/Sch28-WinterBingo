@@ -153,6 +153,16 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 .grid.shuffled{animation:shuffled .25s ease-out both}
 .slot.needs-registration .socket{border:2px dashed var(--gold)}
 .slot.needs-registration .empty-label{font-weight:800}
+.completion-dialog{--completion-label-size:15px}
+.completion-dialog .dialog-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2px}
+.completion-dialog .dialog-head h2{grid-column:2;text-align:center;font-size:clamp(14px,4vw,21px)}
+.completion-dialog .dialog-close{grid-column:3;justify-self:end;white-space:nowrap}
+.completion-dialog .dialog-content{text-align:center;gap:6px;font-size:var(--completion-label-size)}
+.completion-values{display:flex;align-items:center;justify-content:center;gap:.35em;font-size:clamp(25px,8vw,42px);line-height:1.3;font-variant-numeric:tabular-nums}
+.completion-values strong{font:400 clamp(16px,5vw,32px)/1.4 var(--display)}
+.completion-values strong:last-child{color:#c62e2c}
+.completion-values svg{width:1em;height:1em;flex:none}
+.completion-dialog .completion-mission{font-size:14px;margin-top:10px;overflow-wrap:anywhere}
 </style>
 </head><body>
 <div id="loadState" role="status" style="padding:24px;text-align:center">読み込み中…</div>
@@ -175,6 +185,8 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 <div class="board-actions"><button type="button" class="action" id="shuffle">マスをシャッフルする</button><div class="card-switch" id="cardSwitch" role="group" aria-label="ビンゴカードの選択" hidden><button type="button" class="action" data-card="1" aria-pressed="true">1枚目</button><button type="button" class="action" data-card="2" aria-pressed="false">2枚目</button></div><button type="button" class="action primary" id="flipCard"  aria-controls="cardTurner" aria-pressed="false" hidden>カードを裏返す</button></div>
 
 </main>
+<!-- Heroicons arrow-long-right (24px outline), Tailwind Labs, MIT -->
+<template id="completionArrow"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3"/></svg></template>
 <dialog class="mission-dialog" id="missionDialog" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="dialog-close" id="closeDialog" aria-label="閉じる">×</button></div>
  <div id="dialogContent" class="dialog-content"></div>

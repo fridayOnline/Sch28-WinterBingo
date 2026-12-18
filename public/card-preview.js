@@ -178,10 +178,12 @@ shuffleButton.addEventListener('click',()=>{
  if(busy||flipped)return;
  show('マスをシャッフルする',node('p','ミッションと達成状態をそのままに、25マスの位置をランダムに入れ替えます。ビンゴのライン数が変わることがあります。'),actionRow(action('キャンセル',closeModal),action('シャッフルする',shuffleBoard,'primary')));
 });
-function flash(newLines,missionId){let each=new Set(newLines.flatMap(n=>lines[n]));let i=0;each.forEach(n=>{let el=cells[n];el.classList.remove('flash');el.style.setProperty('--flash-delay',Math.min(i++*38,180)+'ms');el.classList.add('flash')});bingoLabel.classList.add('celebrate');msg.textContent=completed.size===25?'全マス達成！ 絵が完成しました！':'BINGO!　新しいラインが完成！';queue(()=>{each.forEach(n=>cells[n].classList.remove('flash'));bingoLabel.classList.remove('celebrate');offerShare(missionId);lock(false)},780)}
+function flash(newLines,onFinish){let each=new Set(newLines.flatMap(n=>lines[n]));let i=0;each.forEach(n=>{let el=cells[n];el.classList.remove('flash');el.style.setProperty('--flash-delay',Math.min(i++*38,180)+'ms');el.classList.add('flash')});bingoLabel.classList.add('celebrate');msg.textContent=completed.size===25?'全マス達成！ 絵が完成しました！':'BINGO!　新しいラインが完成！';queue(()=>{each.forEach(n=>cells[n].classList.remove('flash'));bingoLabel.classList.remove('celebrate');onFinish()},780)}
 async function toggle(i,achiever=items[i]?.author){
  if(busy||!items[i])return false;
  const el=cells[i],before=currentLines(),wasDone=completed.has(i),oldRev=revision,missionId=items[i].id;
+ const selectedCard=cardNumber;
+ const percentBefore=window.WinterBingoShare.percentForPost(live.read(groupId),cardNumber);
  const achieverId=board.members.find(m=>m.name===achiever)?.id;
  if(!await commit({action:wasDone?'undo':'complete',position:i,achieverId}))return false;
  closeModal();
@@ -190,9 +192,28 @@ async function toggle(i,achiever=items[i]?.author){
    el.classList.remove('reveal');el.classList.add('animating','restoring');render();msg.textContent='達成を取り消しました。';
    queue(()=>{el.classList.remove('animating','restoring');lock(false)},290);return true;
  }
+ if(cardNumber!==selectedCard||items[i]?.id!==missionId||!completed.has(i)){render();lock(false);return true}
+ const percentAfter=window.WinterBingoShare.percentForPost(live.read(groupId),cardNumber);
+ const title=items[i].title;
+ function celebrate(){
+   lock(false);
+   if(cardNumber!==selectedCard||items[i]?.id!==missionId||!completed.has(i))return;
+   msg.textContent='ミッション達成！';
+   const values=node('p','','completion-values');
+   values.append(node('strong',percentBefore+'%'),document.getElementById('completionArrow').content.cloneNode(true),node('strong',percentAfter+'%'));
+   values.setAttribute('aria-hidden','true');
+   el.focus({preventScroll:true});
+   show('🎉ミッション達成！🎉',node('p','達成率'),values,node('p','『'+title+'』を達成！','completion-mission'));
+   dialog.classList.add('completion-dialog');
+   dialog.setAttribute('aria-description','達成率、'+percentBefore+'パーセントから'+percentAfter+'パーセント');
+   dialog.addEventListener('close',()=>{
+     dialog.classList.remove('completion-dialog');dialog.removeAttribute('aria-description');
+     if(cardNumber===selectedCard)el.focus();
+   },{once:true});
+ }
  el.classList.add('animating','filling');
  queue(()=>{el.classList.remove('animating','filling');render();msg.textContent='ミッション達成！';el.classList.add('reveal');queue(()=>el.classList.remove('reveal'),190);
- const newLines=currentLines().filter(x=>!before.includes(x));if(newLines.length)flash(newLines,missionId);else{offerShare(missionId);lock(false)}},430);
+ const newLines=currentLines().filter(x=>!before.includes(x));if(newLines.length)flash(newLines,celebrate);else celebrate()},430);
  return true;
 }
 // Modal flow. All text from a mission is assigned through textContent, never HTML.
@@ -232,8 +253,6 @@ function openMission(i){
    ...(done?[actionRow(action('Facebookに共有',()=>openShare(missionId)))]:[]),
    actionRow(action('編集する',()=>openEditor(i)),action(done?'達成を取り消す':'達成する',()=>confirmCompletion(i),done?'danger':'primary')));
 }
-// The next message replaces this button, so it only offers the latest completion.
-function offerShare(missionId){msg.append(' ',action('Facebookに共有',()=>openShare(missionId),'action'))}
 // Missions are found by id: a shuffle or undo on another device can change what a cell holds.
 function openShare(missionId){
  if(busy)return;
