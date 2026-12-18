@@ -22,7 +22,7 @@
 | missions | created_at / updated_at | UTC日時 |
 
 - 全12班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
-- bingo_cards と missions を分離。複数カードの追加は現段階では未実装だが、card_number を追加して同じgroup_idに保存できる。初期APIは1枚目限定。将来の達成率は全カードの達成マス数÷25×100で拡張する。
+- 2枚目の公開時に全班のカード番号2を一括作成する。班とカード番号の組は一意で、再公開時は既存カードを使う。公開フラグは環境別のDurable Objectに保存する。ミッション、達成履歴、revisionはカードごとに独立する。
 - 作成者・達成者の同班所属は複合外部キーでも制約。達成日時と達成者は同時にNULL/非NULL。
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
 - シャッフルは全25マスの順列を生成。衝突を避けて同一トランザクション内で行を並べ替え、id・作成者・達成者・達成日時を保持する。成立ライン数のみ再計算される。
@@ -32,13 +32,14 @@
 
 | Method | Path | 機能 |
 |---|---|---|
-| GET | /api/state | 全班名簿・1枚目のカード・達成時刻から算出した当日達成分・公開フラグ・revision・サーバー時刻 |
-| PATCH | /api/groups/:id/card | 1枚目の登録 / 編集 / 達成 / 取り消し / 削除 / シャッフル |
+| GET | /api/state | 参加班の名簿・1枚目のカード・公開中のみ各班の secondCard・達成時刻から算出した当日達成分・公開フラグ・revision・サーバー時刻 |
+| PATCH | /api/groups/:id/card | 指定カードの登録 / 編集 / 達成 / 取り消し / 削除 / シャッフル |
 | GET | /api/ws | WebSocket接続。更新後に invalidate を配信（DBの内容やパスワードは送らない） |
 | GET | /api/reward | 公開中のみ、正式なHTTPS URLとQR画像を返す。未公開404。 |
+| PUT | /api/admin/second-card | 管理者認証付きで `{"published":true}` または `{"published":false}` を送り、secondCardPublished を更新 |
 | PUT | /api/admin/qr | X-Admin-Password ヘッダー認証でQR公開を設定 |
 
-PATCH body: expectedRevision（現在のカードrevision）と action。
+PATCH body: expectedRevision（現在のカードrevision）と action。cardNumber は1または2（省略時は1）。非公開の2枚目への更新は404。
 - save: position, title, creatorId。登録済みなら編集（内容・作成者変更時は達成状態リセット）。
 - complete: position, achieverId。通常は作成者のみ。JST 2027/1/8 は同じ班の他メンバーも選択可能。
 - undo: position。達成取り消し。
@@ -56,7 +57,7 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 
 ## 運用・残項目
 - 12班分のカード・36種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
-- 本番の管理者パスワード・背景URLは未設定。正式なQRはURLからサーバー生成。
+- 管理者パスワードと背景URLは環境別のWorker Secretで管理する。正式なQRはURLからサーバー生成。
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
 - 本番デプロイと複数実機のブラウザ動作検証、追加カード、活動履歴グラフ、Facebook共有は未実施。G〜K班の登録と名簿の設定は本資料のseedで行う。
@@ -65,7 +66,7 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 
 - 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
 - メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から12班50名を登録する。
-- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
+- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。両環境ともリモートDBを作成し、初回デプロイ済み。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
 
