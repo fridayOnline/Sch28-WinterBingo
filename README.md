@@ -52,6 +52,8 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 
 ## Cloudflareへの更新
 
+本番サイトは [冬休みビンゴ](https://aut-school-winter-bingo.kinon-school.workers.dev/) 。本番Worker名は `aut-school-winter-bingo`、本番D1名は `winter-bingo-production`。
+
 テスト環境と本番環境は構築済みで、それぞれ専用のWorkerとD1を使用する。プロジェクトのディレクトリで、テスト環境は `npm run deploy:staging`、動作確認後の本番反映は `npm run deploy` を実行する。各コマンドはビルド、対象DBへのマイグレーションと名簿同期、Workerのデプロイを順に行う。
 
 管理者パスワードの変更や正式なQRリンク先の登録には `npx wrangler secret put ADMIN_PASSWORD --env production` または `npx wrangler secret put REWARD_URL --env production` を使う。テスト環境では `--env staging` を指定する。
