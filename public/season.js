@@ -4,6 +4,10 @@
   const xmasEnd = Date.parse('2026-12-26T00:00:00+09:00');
   const nenmatsuEnd = Date.parse('2027-01-01T00:00:00+09:00');
 
+  function calendarMode(now = Date.now()) {
+    return now >= nenmatsuEnd ? 2 : now >= xmasEnd ? 1 : 0;
+  }
+
   function resolve(search = '', now = Date.now()) {
     const preview = global.WinterBingoLive?.state()?.testSeason;
     if ([0, 1, 2].includes(preview)) return {mode: preview, archive: null};
@@ -15,7 +19,7 @@
     if (now >= xmasEnd && params.get('xmas') === 'true') {
       return { mode: 0, archive: 'xmas' };
     }
-    return { mode: now >= nenmatsuEnd ? 2 : now >= xmasEnd ? 1 : 0, archive: null };
+    return { mode: calendarMode(now), archive: null };
   }
 
   function url(path, args = {}, selection = resolve(global.location.search)) {
@@ -61,5 +65,5 @@
     icon.href = '/icons/' + ['gift', 'snowman', 'kadomatsu'][selection.mode] + '.png';
   });
 
-  global.WinterBingoSeason = Object.freeze({ resolve, url, watch });
+  global.WinterBingoSeason = Object.freeze({ calendarMode, resolve, url, watch });
 })(window);
