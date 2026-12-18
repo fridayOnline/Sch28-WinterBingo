@@ -27,6 +27,45 @@
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
 - シャッフルは全25マスの順列を生成。衝突を避けて同一トランザクション内で行を並べ替え、id・作成者・達成者・達成日時を保持する。成立ライン数のみ再計算される。
 
+テーブルの関係（ER図）。missions が group_id を持ち、作成者・達成者が同じ班であることを複合外部キーで保証する。
+
+```mermaid
+erDiagram
+  GROUPS ||--o{ MEMBERS : "所属する"
+  GROUPS ||--o{ BINGO_CARDS : "持つ"
+  BINGO_CARDS ||--o{ MISSIONS : "最大25マス"
+  MEMBERS ||--o{ MISSIONS : "作成する"
+  MEMBERS |o--o{ MISSIONS : "達成する"
+  GROUPS {
+    text id PK "A〜K"
+    text name UK "班名"
+  }
+  MEMBERS {
+    int id PK
+    text group_id FK
+    text name "班内で一意"
+    text role "mentor / member"
+  }
+  BINGO_CARDS {
+    int id PK
+    text group_id FK
+    int card_number "現在は1のみ"
+    int revision "同時更新の検出"
+  }
+  MISSIONS {
+    int id PK
+    int bingo_card_id FK
+    text group_id FK
+    int position "0〜24"
+    text title "1〜120文字"
+    int creator_id FK "同じ班"
+    int completed_by FK "未達成ならNULL"
+    text completed_at "達成者と同時にNULL"
+    text created_at
+    text updated_at
+  }
+```
+
 ## API
 すべて同じオリジン。JSON、Cache-Control: no-store。未知/不正の操作は400/404、競合は409、未認証の管理者操作は401。
 
@@ -46,6 +85,25 @@ PATCH body: expectedRevision（現在のカードrevision）と action。cardNum
 - delete: position。未登録に戻す。
 - shuffle: 追加フィールド不要。
 成功時は更新済みの state を返す。競合時は最新データを再取得し、古い操作は適用しない。
+
+マスの状態遷移。どの操作も成功すると revision が1増える。達成できるのは作成者のみ（JST 2027/1/8 は同じ班の誰でも可）。
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "未登録（行なし）" as Empty
+  state "未達成" as Open
+  state "達成済み" as Done
+  [*] --> Empty
+  Empty --> Open: 登録（save）
+  Open --> Done: 達成（complete）
+  Done --> Open: 取り消し（undo）／内容・作成者の編集（save）
+  Open --> Empty: 削除（delete）
+  Done --> Empty: 削除（delete）
+  note right of Done
+    シャッフルは位置だけを入れ替え、状態・達成者・達成日時を保持
+  end note
+```
 
 ## リアルタイム同期
 - 初回は /api/state。
