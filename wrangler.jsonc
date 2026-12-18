@@ -61,7 +61,7 @@
       "vars": {"TEST_CONTROLS": "true"}
     },
     "production": {
-      "name": "aut-school-winter-bingo-production",
+      "name": "aut-school-winter-bingo",
       "d1_databases": [
         {
           "binding": "DB",
