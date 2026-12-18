@@ -18,3 +18,13 @@ test('季節ごとに絵文字が変わる', () => {
 test('グループURL', () => {
  assert.equal(groupUrl,'https://www.facebook.com/groups/1316840703839594')
 })
+
+test('CMCA班の2枚目から共有する達成率は両カードを合算する', () => {
+ const full = Array.from({length:25}, (_,i)=>i)
+ const group = {id:'L',name:'CMCA班',completed:full,secondCard:{completed:[0]}}
+ const {percentForPost} = globalThis.WinterBingoShare
+ assert.equal(percentForPost(group,1),100)
+ assert.equal(percentForPost(group,2),104)
+ group.secondCard.completed=full
+ assert.equal(percentForPost(group,2),200)
+})

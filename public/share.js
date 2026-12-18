@@ -5,6 +5,11 @@
   // Same order as the season modes in season.js: Christmas, year end, New Year.
   const emoji = ['🎁', '⛄️', '🎍'];
 
+  function percentForPost(group, cardNumber) {
+    const secondCount = cardNumber === 2 ? group.secondCard.completed.length : 0;
+    return (group.completed.length + secondCount) * 4;
+  }
+
   function text({group, achiever, title, percent, bingos, season, url}) {
     return [
       `${group}の${achiever}です！`,
@@ -15,5 +20,5 @@
     ].join('\n');
   }
 
-  global.WinterBingoShare = Object.freeze({ groupUrl, text });
+  global.WinterBingoShare = Object.freeze({ groupUrl, text, percentForPost });
 })(globalThis);

@@ -241,7 +241,8 @@ function openShare(missionId){
  const i=items.findIndex(m=>m?.id===missionId);
  if(!completed.has(i)){closeModal();msg.textContent='このミッションは、いま達成済みではありません。';return}
  const post=node('textarea');post.rows=7;
- post.value=window.WinterBingoShare.text({group:seed.name,achiever:achievers[i]||items[i].author,title:items[i].title,percent:completed.size*4,bingos:currentLines().length,season:season.resolve().mode,url:location.origin+'/card-preview.html?group='+encodeURIComponent(groupId)});
+ post.value=window.WinterBingoShare.text({group:seed.name,achiever:achievers[i]||items[i].author,title:items[i].title,percent:window.WinterBingoShare.percentForPost(live.read(groupId),cardNumber),
+   bingos:currentLines().length,season:selection.mode,url:location.origin+season.url('/card-preview.html',{group:groupId},selection)});
  const copy=async()=>{
    try{await navigator.clipboard.writeText(post.value);dialogStatus.textContent='コピーしたよ！'}
    catch{post.select();dialogStatus.textContent='文章を選択したよ。長押し（またはCtrl/⌘+C）でコピーしてね！'}

@@ -37,7 +37,7 @@ erDiagram
   MEMBERS ||--o{ MISSIONS : "作成する"
   MEMBERS |o--o{ MISSIONS : "達成する"
   GROUPS {
-    text id PK "A〜K"
+    text id PK "A〜L（LはCMCA班）"
     text name UK "班名"
   }
   MEMBERS {
@@ -49,7 +49,7 @@ erDiagram
   BINGO_CARDS {
     int id PK
     text group_id FK
-    int card_number "現在は1のみ"
+    int card_number "1または2"
     int revision "同時更新の検出"
   }
   MISSIONS {
