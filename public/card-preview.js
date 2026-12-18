@@ -3,7 +3,12 @@ const root=document.documentElement,grid=document.getElementById('grid'),progres
 const loadState=document.getElementById('loadState'),main=document.getElementById('winter-bingo-preview');
 const live=window.WinterBingoLive;
 try{await live.ready}catch{loadState.textContent='読み込みに失敗しました。';const retry=document.createElement('button');retry.textContent='再読み込み';retry.className='action';retry.onclick=()=>location.reload();loadState.append(' ',retry);return}
-const groupId=new URLSearchParams(location.search).get('group')||live.groups()[0]?.id;
+const cardUrl=new URL(location.href);
+if(cardUrl.searchParams.get('group')==='C'){
+ cardUrl.searchParams.set('group','A');
+ history.replaceState(history.state,'',cardUrl);
+}
+const groupId=cardUrl.searchParams.get('group')||live.groups()[0]?.id;
 let cardNumber=1;
 let board=live.read(groupId);
 if(!board){loadState.textContent='班が見つかりません。';const back=document.createElement('a');back.href='/#groups';back.textContent=' ビンゴカード一覧に戻る';loadState.append(back);return}

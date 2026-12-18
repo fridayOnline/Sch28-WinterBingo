@@ -13,7 +13,7 @@
 
 | テーブル | カラム | 型・役割 |
 |---|---|---|
-| groups | id / name | TEXT主キー（A〜L）/ 班名 |
+| groups | id / name | TEXT主キー（A・B・D〜L）/ 班名 |
 | members | id / roster_key / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
 | bingo_cards | id / group_id / card_number / revision | INTEGER主キー / 所属 / カード番号 / 同時更新検出 |
 | missions | id / bingo_card_id / group_id / position | INTEGER主キー / カード / 所属 / 0〜24のマス位置 |
@@ -21,7 +21,7 @@
 | missions | completed_by / completed_at | 達成者ID・UTC達成日時（未達成時NULL） |
 | missions | created_at / updated_at | UTC日時 |
 
-- 全12班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
+- 全11班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
 - 2枚目の公開時に全班のカード番号2を一括作成する。班とカード番号の組は一意で、再公開時は既存カードを使う。公開フラグは環境別のDurable Objectに保存する。ミッション、達成履歴、revisionはカードごとに独立する。
 - 作成者・達成者の同班所属は複合外部キーでも制約。達成日時と達成者は同時にNULL/非NULL。
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
@@ -37,7 +37,7 @@ erDiagram
   MEMBERS ||--o{ MISSIONS : "作成する"
   MEMBERS |o--o{ MISSIONS : "達成する"
   GROUPS {
-    text id PK "A〜L（LはCMCA班）"
+    text id PK "A・B・D〜L（LはCMCA班）"
     text name UK "班名"
   }
   MEMBERS {
@@ -119,7 +119,7 @@ stateDiagram-v2
 - フロントエンドは以前と同じく現在のシーズンを選択（過去シーズンの表示クエリは見た目のみ変更）。
 
 ## 運用・残項目
-- 12班分のカード・36種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
+- 11班分のカード・33種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
 - 管理者パスワードと背景URLは環境別のWorker Secretで管理する。正式なQRはURLからサーバー生成。
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
@@ -129,7 +129,7 @@ stateDiagram-v2
 ## 環境分離
 
 - 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
-- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から12班50名を登録する。
+- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から11班50名を登録する。
 - Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。両環境ともリモートDBを作成し、初回デプロイ済み。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
@@ -203,3 +203,7 @@ sequenceDiagram
     B->>W: GET /api/state で再取得
   end
 ```
+
+## くどう・ももんぐ班への統合
+
+0003の適用前に対象DBをバックアップする。C班のカードとミッション・達成履歴を削除し、メンバーはIDと roster_key を維持してA班へ移す。Cは欠番とし、旧カードURLの group=C は group=A に読み替える。A班の進捗と隠し絵を引き継ぐ。

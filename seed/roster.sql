@@ -2,9 +2,8 @@
 -- Apply migrations first. Keep roster_key unchanged when renaming a person.
 -- New people need new unique keys. Omitted rows are retained to preserve history.
 INSERT INTO groups(id,name) VALUES
- ('A','くどう班'),
+ ('A','くどう・ももんぐ班'),
  ('B','むた班'),
- ('C','ももんぐ班'),
  ('D','にとりん班'),
  ('E','いち班'),
  ('F','こーた班'),
@@ -24,9 +23,9 @@ INSERT INTO members(roster_key,group_id,name,role) VALUES
  ('B-03','B','タクト','member'),
  ('B-04','B','ゆいゆ','member'),
  ('B-05','B','わっきー','member'),
- ('C-01','C','ももんぐ','mentor'),
- ('C-02','C','なろ','member'),
- ('C-03','C','ぱる','member'),
+ ('C-01','A','ももんぐ','mentor'),
+ ('C-02','A','なろ','member'),
+ ('C-03','A','ぱる','member'),
  ('D-01','D','にとりん','mentor'),
  ('D-02','D','みう','member'),
  ('D-03','D','なる','member'),
