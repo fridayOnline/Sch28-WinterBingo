@@ -221,7 +221,7 @@ function memberSelect(value,placeholder){
 function field(label,control){const container=node('label','','dialog-field');container.append(node('span',label),control);return container}
 function detailMeta(i){
  const body=node('div','','dialog-meta');body.append(node('div','作成者：'+items[i].author));
- if(completed.has(i)){body.append(node('div','✓ 達成済み','done'),node('div','達成者：'+(achievers[i]||items[i].author)))}
+ if(completed.has(i)){body.append(node('div','✓ 達成済み','done'))}
  else body.append(node('div','未達成'));
  return body;
 }
@@ -281,7 +281,7 @@ function confirmCompletion(i){
  let select;
  if(!done&&helpAllowed()){
    select=memberSelect(items[i].author);parts.push(field('達成者',select),node('p','同じ班のメンバーがお助け達成した場合は、実際の達成者を選んでください。','dialog-note'));
- }else if(!done){parts.push(node('p','達成者：'+items[i].author,'dialog-note'))}
+ }
  parts.push(actionRow(action('戻る',()=>openMission(i)),action(done?'取り消す':'達成する',()=>{toggle(i,select?.value||items[i].author)},done?'danger':'primary')));
  show(done?'達成の取り消し':'達成の確認',...parts);
 }
