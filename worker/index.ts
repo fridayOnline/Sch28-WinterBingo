@@ -38,10 +38,19 @@ export class BingoCoordinator extends DurableObject<Env> {
   // All app writes pass through this object, so one D1 read serves every client until the next write or JST date change.
   // shortcut: writes made outside it (wrangler d1 execute) show after the next write, the date change or an object restart.
   private cached?: Awaited<ReturnType<typeof state>>;
+  private async cmcaEnabled() {
+    return (await this.ctx.storage.get<boolean>('cmcaEnabled')) === true;
+  }
+  private async secondCardPublished() {
+    return (await this.ctx.storage.get<boolean>('secondCardPublished')) === true;
+  }
   private async snapshot() {
     const now = Date.now();
-    if (this.cached?.jstDay !== jstDay(now)) this.cached = await state(this.env.DB, now);
-    return {...this.cached, serverNow: new Date(now).toISOString(), qrPublished: await this.published(), testControls: this.env.TEST_CONTROLS === 'true',
+    const cmcaEnabled = await this.cmcaEnabled();
+    const secondCardPublished = await this.secondCardPublished();
+    if (this.cached?.jstDay !== jstDay(now)) this.cached = await state(this.env.DB, now, secondCardPublished);
+    const groups = cmcaEnabled ? this.cached.groups : this.cached.groups.filter(group => group.id !== 'L');
+    return {...this.cached, groups, serverNow: new Date(now).toISOString(), qrPublished: await this.published(), secondCardPublished, cmcaEnabled, testControls: this.env.TEST_CONTROLS === 'true',
       testSeason: this.env.TEST_CONTROLS === 'true' ? (await this.ctx.storage.get<number>('testSeason') ?? null) : null};
   }
   private async testAction(request: Request) {
@@ -52,7 +61,10 @@ export class BingoCoordinator extends DurableObject<Env> {
       await this.ctx.storage.put('testSeason', body.season);
     } else if (body.action === 'reset' || body.action === 'midgame') {
       const db = this.env.DB;
-      const tasks = [db.prepare('DELETE FROM missions')];
+      const cmcaEnabled = await this.cmcaEnabled();
+      const cardLimit = await this.secondCardPublished() ? 2 : 1;
+      const scope = " WHERE card_number <= " + cardLimit + (cmcaEnabled ? '' : " AND group_id <> 'L'");
+      const tasks = [db.prepare('DELETE FROM missions WHERE bingo_card_id IN (SELECT id FROM bingo_cards' + scope + ')')];
       if (body.action === 'midgame') {
         const {results: cards} = await db.prepare('SELECT id,group_id FROM bingo_cards WHERE card_number=1 ORDER BY group_id').all<{id:number;group_id:string}>();
         const {results: people} = await db.prepare('SELECT id,group_id FROM members ORDER BY id').all<{id:number;group_id:string}>();
@@ -60,7 +72,7 @@ export class BingoCoordinator extends DurableObject<Env> {
         const yesterday = new Date(Date.now() - 86400000).toISOString();
         for (const [groupIndex, card] of cards.entries()) {
           // Half the groups have sample missions, with varied progress and completed lines.
-          if (groupIndex % 2) continue;
+          if ((!cmcaEnabled && card.group_id === 'L') || groupIndex % 2) continue;
           const members = people.filter(person => person.group_id === card.group_id);
           if (!members.length) continue;
           const completed = [5, 9, 13, 7, 16, 10][Math.floor(groupIndex / 2) % 6];
@@ -73,7 +85,7 @@ export class BingoCoordinator extends DurableObject<Env> {
           }
         }
       }
-      tasks.push(db.prepare('UPDATE bingo_cards SET revision=revision+1'));
+      tasks.push(db.prepare('UPDATE bingo_cards SET revision=revision+1' + scope));
       await db.batch(tasks);
     } else {
       return err('操作が不正です。');
@@ -104,6 +116,25 @@ export class BingoCoordinator extends DurableObject<Env> {
           const qr=qrcode(0,'M');qr.addData(url);qr.make();
           return json({url,image:qr.createDataURL(6,24)});
         }
+        if (path === '/admin/second-card' && request.method === 'PUT') {
+          const body = await request.json() as {published?:unknown};
+          if (typeof body?.published !== 'boolean') return err('公開状態が不正です。');
+          if (body.published) {
+            await this.env.DB.prepare('INSERT OR IGNORE INTO bingo_cards(group_id,card_number) SELECT id,2 FROM groups').run();
+          }
+          await this.ctx.storage.put('secondCardPublished',body.published);
+          this.notify();
+          return json({secondCardPublished:body.published});
+        }
+        if (path === '/admin/cmca' && request.method === 'PUT') {
+          const body = await request.json() as {enabled?:unknown};
+          if (typeof body?.enabled !== 'boolean') return err('参加状態が不正です。');
+          if (body.enabled && !await this.env.DB.prepare("SELECT id FROM bingo_cards WHERE group_id='L' AND card_number=1").first())
+            return err('CMCA班の名簿を同期してください。', 409);
+          await this.ctx.storage.put('cmcaEnabled', body.enabled);
+          this.notify();
+          return json({cmcaEnabled:body.enabled});
+        }
         if(path==='/admin/qr'&&request.method==='PUT'){
           const body=await request.json() as {published?:unknown};
           if(typeof body.published!=='boolean')return err('公開状態が不正です。');
@@ -114,7 +145,8 @@ export class BingoCoordinator extends DurableObject<Env> {
         if(path==='/admin/test'&&request.method==='POST')return await this.testAction(request);
         const match=path.match(/^\/group\/([A-Za-z0-9_-]{1,40})$/);
         if(match&&request.method==='PATCH'){
-          if(await change(this.env.DB,match[1],await request.json()))this.notify();
+          if (match[1] === 'L' && !await this.cmcaEnabled()) return err('班が見つかりません。', 404);
+          if(await change(this.env.DB,match[1],await request.json(),Date.now(),await this.secondCardPublished()))this.notify();
           return json(await this.snapshot());
         }
         return err('対象が見つかりません。',404);
@@ -174,6 +206,8 @@ app.post('/api/admin/test', c => {
   return delegate(c.env, '/admin/test', c.req.raw);
 });
 app.post('/api/admin/login', () => json({ok: true}));
+app.put('/api/admin/second-card', c => delegate(c.env, '/admin/second-card', c.req.raw));
+app.put('/api/admin/cmca', c => delegate(c.env, '/admin/cmca', c.req.raw));
 app.put('/api/admin/qr',async c=>{
   return delegate(c.env,'/admin/qr',c.req.raw);
 });

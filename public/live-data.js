@@ -49,7 +49,7 @@
     try{
       const next=await request('/api/groups/'+encodeURIComponent(groupId)+'/card',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)});
       apply(next);return state;
-    }catch(e){if(e.status===409)await refresh().catch(()=>{});throw e}
+    }catch(e){if(e.status===409||e.status===404)await refresh().catch(()=>{});throw e}
   }
   const ready=refresh().then(s=>{connect();return s});
   // The consuming page reports initial disconnection; avoid an unhandled rejection.
@@ -58,6 +58,6 @@
     ready,refresh,mutate,request,signal,state:()=>state,
     groups:()=>state?.groups||[],
     read:(id)=>state?.groups.find(g=>g.id===id),
-    art:(id,mode)=>'/board-art/'+([0,1,2].includes(Number(mode))?Number(mode):0)+'-'+Math.max(0,Math.min(10,id.charCodeAt(0)-65))+'.png'
+    art:(id,mode)=>'/board-art/'+([0,1,2].includes(Number(mode))?Number(mode):0)+'-'+Math.max(0,Math.min(11,id.charCodeAt(0)-65))+'.png'
   };
 })();

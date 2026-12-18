@@ -9,12 +9,17 @@
     "test": "node --test tests/*.test.mjs",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:seed:local": "wrangler d1 execute DB --local --file=seed/roster.sql",
-    "deploy": "npm run build && wrangler deploy --env production",
+    "db:seed:local": "npm run db:sync:local",
+    "deploy": "npm run build && npm run db:sync:production && wrangler deploy --env production",
+    "predev:staging": "npm run db:sync:staging:local",
     "dev:staging": "npm run build && wrangler dev --env staging --local --persist-to .wrangler/staging --ip 127.0.0.1 --port 8788 --inspector-port 9231",
     "db:migrate:staging:local": "wrangler d1 migrations apply DB --env staging --local --persist-to .wrangler/staging",
-    "db:seed:staging:local": "wrangler d1 execute DB --env staging --local --persist-to .wrangler/staging --file=seed/roster.sql",
-    "deploy:staging": "npm run build && wrangler deploy --env staging"
+    "db:seed:staging:local": "npm run db:sync:staging:local",
+    "deploy:staging": "npm run build && npm run db:sync:staging && wrangler deploy --env staging",
+    "db:sync:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file=seed/roster.sql",
+    "db:sync:staging:local": "wrangler d1 migrations apply DB --env staging --local --persist-to .wrangler/staging && wrangler d1 execute DB --env staging --local --persist-to .wrangler/staging --file=seed/roster.sql",
+    "db:sync:staging": "wrangler d1 migrations apply DB --env staging --remote && wrangler d1 execute DB --env staging --remote --file=seed/roster.sql",
+    "db:sync:production": "wrangler d1 migrations apply DB --env production --remote && wrangler d1 execute DB --env production --remote --file=seed/roster.sql"
   },
   "dependencies": {
     "@react-three/fiber": "^9.4.0",

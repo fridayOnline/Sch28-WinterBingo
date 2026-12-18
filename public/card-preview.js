@@ -4,6 +4,7 @@ const loadState=document.getElementById('loadState'),main=document.getElementByI
 const live=window.WinterBingoLive;
 try{await live.ready}catch{loadState.textContent='読み込みに失敗しました。';const retry=document.createElement('button');retry.textContent='再読み込み';retry.className='action';retry.onclick=()=>location.reload();loadState.append(' ',retry);return}
 const groupId=new URLSearchParams(location.search).get('group')||live.groups()[0]?.id;
+let cardNumber=1;
 let board=live.read(groupId);
 if(!board){loadState.textContent='班が見つかりません。';const back=document.createElement('a');back.href='/#groups';back.textContent=' ビンゴカード一覧に戻る';loadState.append(back);return}
 const seed={name:board.name,members:board.members.map(m=>m.name)};
@@ -16,18 +17,23 @@ const colors={
 };
 let items=board.missions,completed=new Set(board.completed),today=new Set(board.today),achievers={},busy=false,cycle=0,tasks=[],revision=board.revision,pendingSync=false;
 function loadBoard(){
- board=live.read(groupId);
+ const group=live.read(groupId);
+ if(cardNumber===2&&(!live.state().secondCardPublished||!group.secondCard))cardNumber=1;
+ board=cardNumber===2?{...group,...group.secondCard}:group;
  items=board.missions;completed=new Set(board.completed);today=new Set(board.today);
  achievers=Object.fromEntries(items.flatMap((m,i)=>m?.completedBy?[[i,m.completedBy]]:[]));
  seed.members=board.members.map(m=>m.name);revision=board.revision;
 }
 loadBoard();
 const cardTurner=document.getElementById('cardTurner'),cardFront=document.getElementById('cardFront'),cardBack=document.getElementById('cardBack'),flipCard=document.getElementById('flipCard'),shuffleButton=document.getElementById('shuffle');
+const cardSwitch=document.getElementById('cardSwitch');
+const cardButtons=[...document.querySelectorAll('[data-card]')];
 let qrPublished=false,flipped=false,flipTimer,qrRequest=0,qrLoading=false;
 function syncControls(){
  const frontLocked=busy||flipped;
  viewButtons.forEach(b=>b.disabled=frontLocked);
  shuffleButton.disabled=frontLocked;
+ cardButtons.forEach(button=>button.disabled=busy);
  flipCard.disabled=busy;
  dialog.querySelectorAll('button,textarea,select').forEach(el=>el.disabled=busy);
 }
@@ -92,7 +98,11 @@ async function applyQr(published){
 flipCard.addEventListener('click',()=>{if(!busy&&qrPublished)flip(!flipped)});
 const dialog=document.getElementById('missionDialog'),dialogTitle=document.getElementById('dialogTitle'),dialogContent=document.getElementById('dialogContent'),dialogStatus=document.getElementById('dialogStatus');
 function refreshBoard(){
+ if(!live.read(groupId)){location.replace('/#groups');return}
  applyQr(live.state().qrPublished);
+ if(cardNumber===2&&!live.state().secondCardPublished&&!busy){
+   closeModal();clear();cardNumber=1;flip(false,true);setView('art');
+ }
  if(busy||dialog.open){pendingSync=true;return}
  pendingSync=false;loadBoard();render();
 }
@@ -103,7 +113,7 @@ async function commit(op){
  if(busy)return false;
  lock(true);
  try{
-   await live.mutate(groupId,{...op,expectedRevision:revision});
+   await live.mutate(groupId,{...op,cardNumber,expectedRevision:revision});
    loadBoard();pendingSync=false;return true;
  }catch(e){
    if(e.status===409){
@@ -113,6 +123,13 @@ async function commit(op){
    lock(false);return false;
  }
 }
+cardButtons.forEach(button=>button.addEventListener('click',()=>{
+ if(busy)return;
+ const next=Number(button.dataset.card);
+ if(next===cardNumber||(next===2&&!live.state().secondCardPublished))return;
+ closeModal();clear();cardNumber=next;flip(false,true);loadBoard();setView('art');render();
+ msg.textContent=cardNumber+'枚目を表示しています。';
+}));
 const helpAllowed=()=>live.state().helpAllowed;
 const viewSwitch=document.querySelector('.card-view-switch');
 const cells=[],bars=[],viewButtons=[...document.querySelectorAll('[data-view]')];
@@ -133,6 +150,8 @@ for(let i=0;i<25;i++){
  el.addEventListener('click',()=>{if(!busy&&!flipped)openMission(i)});grid.append(el);cells.push(el);
 }
 function render(){
+ cardSwitch.hidden=!live.state().secondCardPublished;
+ cardButtons.forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.card)===cardNumber)));
  viewSwitch.hidden=completed.size===0;
  if(viewSwitch.hidden)setView('art');
  grid.classList.toggle('all-complete',completed.size===25);

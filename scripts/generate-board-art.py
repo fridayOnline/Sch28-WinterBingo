@@ -73,6 +73,24 @@ def ground(d,p):
 def scene(mode,k):
     p=PALETTES[mode];im=Image.new('RGBA',(W,H));d=ImageDraw.Draw(im)
     ground(d,p)
+    if k==11:
+        # CMCA's three participants celebrate together under a pixel-letter banner.
+        r(d,(24,5,55,17),p['dark']);r(d,(25,6,54,16),p['coat2'])
+        letters={'C':['111','100','100','100','111'],
+                 'M':['101','111','111','101','101'],
+                 'A':['010','101','111','101','101']}
+        for i,letter in enumerate('CMCA'):
+            for y,row in enumerate(letters[letter]):
+                for x,pixel in enumerate(row):
+                    if pixel=='1':r(d,(28+i*6+x,9+y,28+i*6+x,9+y),p['trim'])
+        for x in (12,68):sparkle(d,x,15,p['star'],True)
+        for i,x in enumerate((8,31,54)):
+            person=character(mode,i==1)
+            if i==2:person=person.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            paste(im,person,x,54)
+        for name,x in zip(('gift','green_gift') if mode==0 else ('snowball','mug') if mode==1 else ('pochi','mochi'),(24,57)):
+            paste(im,sprite(name,1),x,62,'bc')
+        return im
     for x,y in [(8,9),(68,9),(17,20),(59,16),(73,27)]:
         sparkle(d,x,y,p['star'])
     for x,y in [(28,8),(12,33),(46,9),(65,37),(5,24),(75,16)]:
@@ -104,5 +122,5 @@ def scene(mode,k):
         paste(im,sprite('mochi' if center!='mochi' else 'kadomatsu',1),48,61,'bc')
     return im
 for mode in range(3):
-    for k in range(len(SETS[mode])):
+    for k in range(len(SETS[mode])+1):
         scene(mode,k).save(OUT/f'{mode}-{k}.png',optimize=True)

@@ -97,3 +97,15 @@ test('bad input is rejected before touching the database',async()=>{
  await rejects(change(db,'Z',{expectedRevision:0,action:'shuffle'}),404)
  await rejects(change(db,'A',{expectedRevision:0,action:'undo',position:4}),404)
 })
+
+test('the second card is separate and only usable while published',async()=>{
+ const {sql,db}=setup()
+ sql.exec("INSERT INTO bingo_cards(group_id,card_number) VALUES('A',2)")
+ const save={cardNumber:2,expectedRevision:0,action:'save',position:0,title:'運動',creatorId:2}
+ await rejects(change(db,'A',save,dec20),404)
+ await rejects(change(db,'A',{...save,cardNumber:3},dec20,true),400)
+ assert.equal(await change(db,'A',save,dec20,true),true)
+ const shown=(await state(db,dec20,true)).groups.find(g=>g.id==='A')
+ assert.deepEqual([shown.revision,shown.missions[0],shown.secondCard.revision,shown.secondCard.missions[0].title],[0,null,1,'運動'])
+ assert.equal((await card(db)).secondCard,undefined)
+})

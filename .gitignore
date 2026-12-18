@@ -8,9 +8,7 @@ dist
 .env
 .env.*
 
-# Real roster is private; zip delivery includes it, public Git does not.
-seed/roster.sql
-
+# Generated mentor-only seed (source roster is tracked).
 seed/mentors.sql
 aut_school-winter-bingo.zip
 

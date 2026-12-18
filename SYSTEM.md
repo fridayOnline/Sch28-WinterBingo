@@ -13,16 +13,16 @@
 
 | テーブル | カラム | 型・役割 |
 |---|---|---|
-| groups | id / name | TEXT主キー（A〜K）/ 班名 |
-| members | id / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
+| groups | id / name | TEXT主キー（A〜L）/ 班名 |
+| members | id / roster_key / group_id / name / role | INTEGER主キー / 所属 / ニックネーム / mentorまたはmember |
 | bingo_cards | id / group_id / card_number / revision | INTEGER主キー / 所属 / カード番号 / 同時更新検出 |
 | missions | id / bingo_card_id / group_id / position | INTEGER主キー / カード / 所属 / 0〜24のマス位置 |
 | missions | title / creator_id | TEXT内容 / 作成者ID |
 | missions | completed_by / completed_at | 達成者ID・UTC達成日時（未達成時NULL） |
 | missions | created_at / updated_at | UTC日時 |
 
-- 全11班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
-- bingo_cards と missions を分離。複数カードの追加は現段階では未実装だが、card_number を追加して同じgroup_idに保存できる。初期APIは1枚目限定。将来の達成率は全カードの達成マス数÷25×100で拡張する。
+- 全12班に1枚目のカードを初期登録。ミッション未登録は行が存在しない状態。空フラグ・達成フラグを重複管理しない。
+- 2枚目の公開時に全班のカード番号2を一括作成する。班とカード番号の組は一意で、再公開時は既存カードを使う。公開フラグは環境別のDurable Objectに保存する。ミッション、達成履歴、revisionはカードごとに独立する。
 - 作成者・達成者の同班所属は複合外部キーでも制約。達成日時と達成者は同時にNULL/非NULL。
 - 更新はDO経由に統一。クライアントの expectedRevision が現行 revision と異なる場合は409。データ不整合を避けるためD1 batchで変更とrevision更新を同時コミットする。
 - シャッフルは全25マスの順列を生成。衝突を避けて同一トランザクション内で行を並べ替え、id・作成者・達成者・達成日時を保持する。成立ライン数のみ再計算される。
@@ -32,13 +32,14 @@
 
 | Method | Path | 機能 |
 |---|---|---|
-| GET | /api/state | 全班名簿・1枚目のカード・達成時刻から算出した当日達成分・公開フラグ・revision・サーバー時刻 |
-| PATCH | /api/groups/:id/card | 1枚目の登録 / 編集 / 達成 / 取り消し / 削除 / シャッフル |
+| GET | /api/state | 参加班の名簿・1枚目のカード・公開中のみ各班の secondCard・達成時刻から算出した当日達成分・公開フラグ・revision・サーバー時刻 |
+| PATCH | /api/groups/:id/card | 指定カードの登録 / 編集 / 達成 / 取り消し / 削除 / シャッフル |
 | GET | /api/ws | WebSocket接続。更新後に invalidate を配信（DBの内容やパスワードは送らない） |
 | GET | /api/reward | 公開中のみ、正式なHTTPS URLとQR画像を返す。未公開404。 |
+| PUT | /api/admin/second-card | 管理者認証付きで `{"published":true}` または `{"published":false}` を送り、secondCardPublished を更新 |
 | PUT | /api/admin/qr | X-Admin-Password ヘッダー認証でQR公開を設定 |
 
-PATCH body: expectedRevision（現在のカードrevision）と action。
+PATCH body: expectedRevision（現在のカードrevision）と action。cardNumber は1または2（省略時は1）。非公開の2枚目への更新は404。
 - save: position, title, creatorId。登録済みなら編集（内容・作成者変更時は達成状態リセット）。
 - complete: position, achieverId。通常は作成者のみ。JST 2027/1/8 は同じ班の他メンバーも選択可能。
 - undo: position。達成取り消し。
@@ -56,8 +57,8 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 - フロントエンドは以前と同じく現在のシーズンを選択（過去シーズンの表示クエリは見た目のみ変更）。
 
 ## 運用・残項目
-- 11班分のカード・33種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
-- 本番の管理者パスワード・背景URLは未設定。正式なQRはURLからサーバー生成。
+- 12班分のカード・36種類の季節/班イラストを用意。初期データは名簿のみ、全マス未登録。
+- 管理者パスワードと背景URLは環境別のWorker Secretで管理する。正式なQRはURLからサーバー生成。
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
 - 本番デプロイと複数実機のブラウザ動作検証、追加カード、活動履歴グラフ、Facebook共有は未実施。G〜K班の登録と名簿の設定は本資料のseedで行う。
@@ -65,10 +66,20 @@ PATCH body: expectedRevision（現在のカードrevision）と action。
 ## 環境分離
 
 - 既存のローカル開発は8787番、D1とDOの永続状態は `.wrangler/state` を維持する。
-- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。非公開の seed/roster.sql から11班47名を登録する。
-- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。stagingはリモートDB作成・デプロイ済み。productionのIDは仮値。
+- メンター向けのローカルテストは `--env staging --persist-to .wrangler/staging`、8788番（inspector 9231番）を使う。Git管理しているニックネーム名簿 seed/roster.sql から12班50名を登録する。
+- Cloudflareはstagingとproductionを別Worker・別D1・別DO名前空間として定義する。両環境ともリモートDBを作成し、初回デプロイ済み。
 - テスト用名簿は利用者認証を追加しない。stagingも本番と同じ一般操作・管理者認証を使い、進捗とQR公開状態を環境ごとに保存する。
 - DBリセットは行わず、seedは既存ミッションを保持する。
+
+名簿の同期は固定の roster_key を使ったUPSERTで行う。0002_roster_keys.sql は既存の数値IDを保持してキーを付与する。名前・役割と班名の更新でミッションの参照や日時は変更しない。省略行の削除は行わない。更新後のクライアントは再読み込みで新しい名簿を取得する。
+
+デプロイスクリプトはビルド成功後に対象環境のdb:syncを実行し、同期成功後にWorkerを公開する。同期の失敗はデプロイを停止する。DB更新とWorker公開は別操作のため、公開失敗時も完了済みのDB更新は保持される。
+
+## CMCA班の参加管理
+
+管理者認証付きの `PUT /api/admin/cmca` に `{"enabled":true}` または `{"enabled":false}` を送る。環境ごとの BingoCoordinator が `cmcaEnabled` を永続化し、未設定時は不参加とする。名簿同期で参加状態は変わらない。
+
+不参加時は班Lを配信対象から除外し、カード更新は404で拒否する。テスト用の進捗初期化とサンプル作成も非参加の班には適用しない。変更はWebSocket経由で通知し、参加取り消し時に開いていた班Lのカードは一覧に戻す。
 
 ## アーキテクチャ図
 
@@ -91,7 +102,7 @@ flowchart TB
     DO["Durable Object：BingoCoordinator<br/>更新の直列化・WebSocket・QR公開状態"]
     D1[("D1（SQLite）<br/>groups・members・bingo_cards・missions")]
     Secrets["Secrets<br/>ADMIN_PASSWORD・REWARD_URL"]
-    Migr["migrations/・seed/roster.sql<br/>スキーマと非公開名簿"]
+    Migr["migrations/・seed/roster.sql<br/>スキーマと名簿"]
   end
 
   Browser -->|"HTML・JS・画像"| Assets
