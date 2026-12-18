@@ -163,6 +163,9 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 .completion-values strong:last-child{color:#c62e2c}
 .completion-values svg{width:1em;height:1em;flex:none}
 .completion-dialog .completion-mission{font-size:14px;margin-top:10px;overflow-wrap:anywhere}
+.mission-examples{margin-top:20px;border-top:1px solid var(--line)}
+.mission-examples summary{padding:12px 0;min-height:44px;cursor:pointer;font-weight:700}
+.mission-examples ul{margin:0 0 12px;padding-inline-start:1.5em;font-size:15px;line-height:1.7}
 </style>
 </head><body>
 <div id="loadState" role="status" style="padding:24px;text-align:center">読み込み中…</div>
@@ -184,6 +187,34 @@ h1{font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.2;letter-spacing
 </div></div></div></div>
 <div class="board-actions"><button type="button" class="action" id="shuffle">マスをシャッフルする</button><div class="card-switch" id="cardSwitch" role="group" aria-label="ビンゴカードの選択" hidden><button type="button" class="action" data-card="1" aria-pressed="true">1枚目</button><button type="button" class="action" data-card="2" aria-pressed="false">2枚目</button></div><button type="button" class="action primary" id="flipCard"  aria-controls="cardTurner" aria-pressed="false" hidden>カードを裏返す</button></div>
 
+<details class="mission-examples">
+  <summary>ミッション例</summary>
+  <ul>
+    <li>アドカレを読んでコメントをつける</li>
+    <li>2時間開発する</li>
+    <li>TMSのタブ5行完了にする</li>
+    <li>note書く</li>
+    <li>早寝早起きを7日間する</li>
+    <li>初詣に行く</li>
+    <li>紅白見る</li>
+    <li>Facebook（金オングル）で発信してみる</li>
+    <li>寿司打3日やる</li>
+    <li>好きなサイト/映像/ゲーム/アプリを見つける</li>
+    <li>雪だるま作る</li>
+    <li>本を1冊読む</li>
+    <li>人を褒める</li>
+    <li>良い行いをする</li>
+    <li>早起きをしてみる</li>
+    <li>美味しいものを食べる</li>
+    <li>おせちを食べる</li>
+    <li>お家のお手伝いをする</li>
+    <li>今年の目標を決める</li>
+    <li>大掃除する</li>
+    <li>お正月料理を作ってみる</li>
+    <li>ポートフォリオをつくる</li>
+    <li>ゲーム分析する</li>
+  </ul>
+</details>
 </main>
 <!-- Heroicons arrow-long-right (24px outline), Tailwind Labs, MIT -->
 <template id="completionArrow"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3"/></svg></template>

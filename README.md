@@ -1,13 +1,12 @@
 # Winter Bingo!
-冬休みビンゴの本番向けローカル開発版。確定したUI（React/Vite/R3F）と、Hono + Cloudflare Workers + D1 + Durable Objects を接続しています。従来のデザイン試作用サイトとは別環境です。
+冬休みビンゴのWebアプリ。確定したUI（React/Vite/R3F）と、Hono + Cloudflare Workers + D1 + Durable Objects を接続しています。従来のデザイン試作用サイトとは別環境です。
 
 ## ローカル起動（Cloudflareアカウント不要）
 Node.js 22 以上（検証時は Node.js 24）を推奨。Mac のターミナルで、展開したこのディレクトリへ移動してください。
 
 ```sh
 npm ci
-npm run db:migrate:local
-npm run db:seed:local
+npm run db:sync:local
 npm run dev
 ```
 
@@ -36,17 +35,15 @@ cp .dev.vars.example .dev.vars
 | Cloudflareテスト | `npm run deploy:staging` | winter-bingo-staging | 通常47名＋CMCA班3名 |
 | Cloudflare本番 | `npm run deploy` | winter-bingo-production | 通常47名＋CMCA班3名 |
 
-ローカルのテスト用DBは次の手順で初期化する。既存の開発DBと進捗は保持される。
+次の起動コマンドはローカルのテスト用DBにマイグレーションと名簿同期を自動適用する。既存の開発DBと進捗は保持される。
 
 ```sh
-npm run db:migrate:staging:local
-npm run db:seed:staging:local
 npm run dev:staging
 ```
 
 テスト画面は http://127.0.0.1:8788/ 。11班にメンター11名・メンバー36名と班ごとの25マスを用意する。seedの再実行はミッションを消さない。テスト環境も本番と同じログイン不要・自己申告の操作方式とする。
 
-管理画面を開くとログインモーダルが表示される。対象環境の `ADMIN_PASSWORD` を一度入力すると、そのページでQR公開状態を変更できる。再読み込み時は再入力する。
+管理画面を開くとログインモーダルが表示される。対象環境の `ADMIN_PASSWORD` を一度入力すると、QRと2枚目の公開、CMCA班の参加を切り替えられる。再読み込み時は再入力する。
 
 QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars.staging` を分ける。テスト側でQRを確認する場合は `.dev.vars.example` を `.dev.vars.staging` にコピーして値を設定する。テスト用ファイルがなければWranglerは `.dev.vars` を読むため、両環境で別の秘密値を使う場合は必ずテスト用ファイルを作る。ファイル変更後は再起動する。
 
@@ -54,7 +51,7 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 
 本番サイトは [冬休みビンゴ](https://aut-school-winter-bingo.kinon-school.workers.dev/) 。本番Worker名は `aut-school-winter-bingo`、本番D1名は `winter-bingo-production`。
 
-テスト環境と本番環境は構築済みで、それぞれ専用のWorkerとD1を使用する。プロジェクトのディレクトリで、テスト環境は `npm run deploy:staging`、動作確認後の本番反映は `npm run deploy` を実行する。各コマンドはビルド、対象DBへのマイグレーションと名簿同期、Workerのデプロイを順に行う。
+テスト環境と本番環境は構築済みで、それぞれ専用のWorkerとD1を使用する。ローカル確認後に変更をmainへpushし、テスト環境は `npm run deploy:staging`、実機確認後の本番反映は `npm run deploy` を実行する。各コマンドはビルド、対象DBへのマイグレーションと名簿同期、Workerのデプロイを順に行う。
 
 管理者パスワードの変更や正式なQRリンク先の登録には `npx wrangler secret put ADMIN_PASSWORD --env production` または `npx wrangler secret put REWARD_URL --env production` を使う。テスト環境では `--env staging` を指定する。
 
@@ -72,12 +69,14 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 管理者パスワードとお年玉URLはWorkerのsecret、公開フラグはDurable Objectの永続ストレージ。D1にテーブルを追加せずにQR公開状態を管理。
 
 ## ドキュメント
-- DESIGN.md: 確定済みのUIデザイン基準（1.11）
+- DESIGN.md: 現行のUIデザイン基準
+- [達成モーダルの仕様](docs/superpowers/specs/mission-completion-message.md)
 - SYSTEM.md: 本番用のDB・API・リアルタイム同期・実装上の制約
 - migrations/0001_initial.sql: 4テーブルのDB定義
 - seed/roster.sql: 12班50名のニックネーム入り初期名簿。GitHubに含まれ、clone後にそのままDB初期化に利用できる
 
 ## 検証状況
+達成モーダルとスマホのナビ表示を含むコミット `9875ff6` はテスト環境で実機確認後、本番に反映済み。公開後に両環境の配信ファイルの一致と本番の状態APIの応答を確認した。
 ローカルの実際のD1/Worker/DOエミュレータで11班47名・初期空マス、登録、他班拒否、同時編集の競合検知、達成・取り消し、編集リセット、シャッフル時の達成日時維持、削除、QR公開/非公開と管理者認証、WebSocket通知を確認。TypeScript検査とViteビルドも成功。カードの更新ルール（`worker/bingo.ts`）は `npm test` で検証できる（Node.js 22.18以上。名簿は架空データ）。実端末でのQR読み取りは未検証。
 
 ### stagingの管理者テスト操作
@@ -98,6 +97,6 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 
 `seed/roster.sql` のメンバー行は `(roster_key, group_id, name, role)` の順。たとえば `('A-01','A','くどう','mentor')` のニックネームを変える場合は3番目だけを編集する。同じ人物の `roster_key` は変更せず、新しい人物には未使用のキーを割り当てる。キーは名前変更後も保持し、再利用しない。班名はgroupsのnameを編集し、班のidを維持する。
 
-同期は既存の数値IDを保持し、ミッション本文・配置・作成者ID・達成者ID・達成日時を保持する。追加メンバーも登録できる。ファイルから削除した人物や班はDBに残る。既存のミッションに関係する人物の班移動は外部キー制約で拒否される。削除やそのような班移動が必要な場合は履歴の扱いを決めてから個別に移行する。更新後は画面を再読み込みして名簿を確認する。
+同期は既存の数値IDを保持し、ミッション本文・配置・作成者ID・達成者ID・達成日時を保持する。追加メンバーも登録できる。ファイルから削除した人物や班はDBに残る。既存のミッションに関係する人物の班移動は外部キー制約で拒否される。削除やそのような班移動が必要な場合は履歴の扱いを決めてから個別に移行する。D1を直接更新した場合は状態キャッシュの更新後に画面へ反映される（SYSTEM.md「リアルタイム同期」参照）。
 
 初回の0002マイグレーションは従来の班とニックネームの組み合わせで固定キーを設定する。DBを直接編集して従来の名前を変更していた場合は、同期前に該当人物の対応を確認する。
