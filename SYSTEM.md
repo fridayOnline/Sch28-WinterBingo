@@ -109,6 +109,13 @@ stateDiagram-v2
 
 操作した端末はカード番号・ミッションID・revisionと達成状態を確認し、達成が確定したときだけ演出後にお祝いモーダルを表示する。表示率は1枚目ではそのカードのみ、2枚目では両カードの合算。同期通知や再読み込みでモーダルを再表示しない。
 
+## Discord通知
+
+- 達成：`BingoCoordinator` で `change()` が `true` を返した complete のときだけ、`waitUntil` で `worker/notify.ts` の `send()` を呼ぶ。応答と更新の直列化には影響しない。取り消し後の再達成では再び投稿する。
+- 季節：本番のCron Trigger（UTC 12/25・12/31 の15:00）が `scheduled` を呼ぶ。`seasonText()` は対象日だけ文面を返すため、翌年は投稿しない。日付を変えるときは `public/season.js`・`worker/notify.ts`・`wrangler.jsonc` を揃える（`tests/notify.test.mjs` が不一致を検出する）。
+- `DISCORD_WEBHOOK_URL` は環境別のWorker Secret。未登録なら投稿しない。投稿内のURLは環境ごとの変数 `SITE_URL` から作る。
+- メンションは無効、利用者の入力はMarkdownをエスケープする。429は1回だけ再送し、それ以外の失敗は状態コードだけをログに残す。
+
 ## リアルタイム同期
 - 初回は /api/state。
 - /api/state はDOがD1から読んだ結果をメモリに保持し、DO経由の書き込み・JSTの日付変更・DO再起動まで使い回す（D1の読み取り量を抑えるため）。`wrangler d1 execute` などDOを通さない変更は、その時点まで画面に出ない。
@@ -124,7 +131,7 @@ stateDiagram-v2
 - QR公開、達成の自己申告方式は仕様通り。身元認証を省略するため荒らし対策は運用依存。QR管理者には強い秘密値を設定する。公開前に共有範囲と必要なら追加アクセス制限を決める。
 - D1/Workers/DOの無料枠は共有アカウント全体の利用量に依存する。無料枠に適した構成だが、利用上限超過・大量アクセス・複数サービス併用には注意。管理画面で使用量を確認する。
 - 本番Worker `aut-school-winter-bingo` は [本番URL](https://aut-school-winter-bingo.kinon-school.workers.dev/) で稼働し、D1 `winter-bingo-production` を使用する。2枚目のカードは管理者が公開できる。活動履歴グラフは未実装。
-- 達成のFacebook共有は、投稿文のコピーと指定グループを開く操作だけをブラウザ内で行う（`public/share.js`）。自動投稿はせず、APIとDBも使わない。共有文の季節は共有時点の日本時間を使う。Facebook共有はテスト環境で実機確認後、本番反映済み。
+- 達成のFacebook共有は、投稿文のコピーと指定グループを開く操作だけをブラウザ内で行う（`public/share.js`）。Facebookへの自動投稿はせず、APIとDBも使わない。共有文の季節は共有時点の日本時間を使う。Facebook共有はテスト環境で実機確認後、本番反映済み。
 
 ## 環境分離
 
@@ -164,7 +171,7 @@ flowchart TB
     Router["Honoルーター（worker/index.ts）<br/>送信元検査・8KB制限・管理者認証"]
     DO["Durable Object：BingoCoordinator<br/>更新の直列化・WebSocket・QR公開状態"]
     D1[("D1（SQLite）<br/>groups・members・bingo_cards・missions")]
-    Secrets["Secrets<br/>ADMIN_PASSWORD・REWARD_URL"]
+    Secrets["Secrets<br/>ADMIN_PASSWORD・REWARD_URL<br/>DISCORD_WEBHOOK_URL"]
     Migr["migrations/・seed/roster.sql<br/>スキーマと名簿"]
   end
 
@@ -177,6 +184,8 @@ flowchart TB
   Secrets -.-> DO
   Migr -.-> D1
   DO -.->|"invalidate"| Live
+  DO -.->|"達成の通知"| Discord["Discord<br/>ウェブフック"]
+  Cron["Cron Trigger（本番のみ）"] -.->|"季節の通知"| Discord
 ```
 
 カード更新とリアルタイム同期の流れ。

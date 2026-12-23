@@ -35,7 +35,7 @@
       ]
     }
   ],
-  "vars": {},
+  "vars": {"SITE_URL": "http://127.0.0.1:8787"},
   "observability": {
     "enabled": true
   },
@@ -58,7 +58,7 @@
           }
         ]
       },
-      "vars": {"TEST_CONTROLS": "true"}
+      "vars": {"TEST_CONTROLS": "true", "SITE_URL": "https://aut-school-winter-bingo-staging.kinon-school.workers.dev"}
     },
     "production": {
       "name": "aut-school-winter-bingo",
@@ -78,7 +78,8 @@
           }
         ]
       },
-      "vars": {}
+      "vars": {"SITE_URL": "https://aut-school-winter-bingo.kinon-school.workers.dev"},
+      "triggers": {"crons": ["0 15 25 12 *", "0 15 31 12 *"]}
     }
   }
 }

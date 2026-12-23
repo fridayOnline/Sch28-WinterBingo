@@ -55,6 +55,15 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 
 管理者パスワードの変更や正式なQRリンク先の登録には `npx wrangler secret put ADMIN_PASSWORD --env production` または `npx wrangler secret put REWARD_URL --env production` を使う。テスト環境では `--env staging` を指定する。
 
+## Discord通知
+
+ミッションの達成（1件ずつ）と季節の切り替わり（日本時間 2026/12/26 0:00・2027/1/1 0:00）を、Discordのウェブフックで投稿する。季節の通知は本番だけで動く。
+
+1. Discordの「チャンネルの編集」→「連携サービス」→「ウェブフック」で、投稿先のチャンネルのウェブフックを作り、URLをコピーする。テスト用と本番用は別のチャンネルにする。
+2. `npx wrangler secret put DISCORD_WEBHOOK_URL --env staging`（本番は `--env production`）を実行し、入力を求められたらURLを貼り付ける。URLを知る人は誰でも投稿できるため、チャット・Gitに貼らない。
+
+登録するまでは何も投稿しない。通知を止めるときは `npx wrangler secret delete DISCORD_WEBHOOK_URL --env production` を実行する。文面は `worker/notify.ts` で変更する。詳細は[設計書](docs/superpowers/specs/2026-12-23-discord-notify-design.md)を参照。
+
 ## 2枚目のビンゴカード
 
 管理画面で「2枚目を公開する」を押すと、1枚目の進捗にかかわらず、参加中の全班がカード右下で1枚目と2枚目を切り替えられる。初期状態は非公開。非公開に戻すと2枚目はランキングから外れ、再公開すると保存済みのミッションと達成状況が戻る。
@@ -66,7 +75,7 @@ QRのローカル設定は開発用の `.dev.vars` とテスト用の `.dev.vars
 ## データと安全性
 ユーザーの方針どおり一般操作はログインなし・自己申告。作成者・達成者の同班所属はサーバーで検証するが、実際の操作者本人を認証することはできない。URLを知る人が閲覧・変更できるため、サイトの共有範囲はスクールの運用方針に従う。ニックネームと班所属を含む初期名簿は、公開了承のうえでGitHubで管理する。noindexは検索対策にすぎず、アクセス制御ではない。学校の運用上必要なら共有用アクセス制限を公開前に検討する。
 
-管理者パスワードとお年玉URLはWorkerのsecret、公開フラグはDurable Objectの永続ストレージ。D1にテーブルを追加せずにQR公開状態を管理。
+管理者パスワード・お年玉URL・DiscordのウェブフックURLはWorkerのsecret、公開フラグはDurable Objectの永続ストレージ。D1にテーブルを追加せずにQR公開状態を管理。
 
 ## ドキュメント
 - DESIGN.md: 現行のUIデザイン基準

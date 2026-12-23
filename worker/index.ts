@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { DurableObject } from 'cloudflare:workers';
 import qrcode from 'qrcode-generator';
 import { change, jstDay, Problem, state } from './bingo';
+import { completionText, seasonText, send } from './notify';
 
 type Env = {
   DB: D1Database;
@@ -13,6 +14,8 @@ type Env = {
   REWARD_URL?: string;
   LOCAL_QR_PREVIEW?: string;
   TEST_CONTROLS?: string;
+  SITE_URL: string;
+  DISCORD_WEBHOOK_URL?: string;
 };
 const json = (value:unknown,status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
 const err = (message:string,status=400)=>json({error:message},status);
@@ -146,8 +149,16 @@ export class BingoCoordinator extends DurableObject<Env> {
         const match=path.match(/^\/group\/([A-Za-z0-9_-]{1,40})$/);
         if(match&&request.method==='PATCH'){
           if (match[1] === 'L' && !await this.cmcaEnabled()) return err('班が見つかりません。', 404);
-          if(await change(this.env.DB,match[1],await request.json(),Date.now(),await this.secondCardPublished()))this.notify();
-          return json(await this.snapshot());
+          const op = await request.json() as {action?:string;cardNumber?:number;position?:number};
+          const changed = await change(this.env.DB,match[1],op,Date.now(),await this.secondCardPublished());
+          if (changed) this.notify();
+          const view = await this.snapshot();
+          // Runs after the response, outside the write queue, so Discord cannot delay or fail a card update.
+          if (changed && op.action === 'complete') this.ctx.waitUntil((async () => {
+            const group = view.groups.find(item => item.id === match[1])!;
+            await send(this.env.DISCORD_WEBHOOK_URL, completionText(group, op.cardNumber ?? 1, op.position!, this.env.SITE_URL));
+          })());
+          return json(view);
         }
         return err('対象が見つかりません。',404);
       }catch(e){
@@ -213,4 +224,10 @@ app.put('/api/admin/qr',async c=>{
 });
 app.notFound(()=>err('存在しないAPIです。',404));
 app.onError(()=>err('サーバーエラーです。',500));
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(event, env) {
+    const text = seasonText(event.scheduledTime, env.SITE_URL);
+    if (text) await send(env.DISCORD_WEBHOOK_URL, text);
+  }
+} satisfies ExportedHandler<Env>;
