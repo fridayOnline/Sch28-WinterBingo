@@ -1,6 +1,6 @@
 // Card rules and reads. No Cloudflare runtime imports, so tests run these on Node's SQLite.
 type GroupRow = {id:string;name:string;card_id:number;card_number:number;revision:number};
-type MemberRow = {id:number;group_id:string;name:string;role:'mentor'|'member'};
+type MemberRow = {roster_key:string|null;id:number;group_id:string;name:string;role:'mentor'|'member'};
 type MissionRow = {id:number;bingo_card_id:number;group_id:string;position:number;title:string;creator_id:number;completed_by:number|null;completed_at:string|null;created_at:string;updated_at:string};
 type Operation = {cardNumber?:number;expectedRevision:number;action:'save'|'complete'|'undo'|'delete'|'shuffle';position?:number;title?:string;creatorId?:number;achieverId?:number};
 export const jstDay = (now=Date.now()) => new Date(now+9*3600000).toISOString().slice(0,10);
@@ -18,7 +18,7 @@ function assert(ok:unknown,status:number,message:string): asserts ok {if(!ok)thr
 export async function state(db:D1Database,now=Date.now(),secondCardPublished=false){
   const data=await db.batch([
     db.prepare('SELECT g.id,g.name,c.id AS card_id,c.card_number,c.revision FROM groups g JOIN bingo_cards c ON c.group_id=g.id WHERE c.card_number=1 OR (c.card_number=2 AND ?) ORDER BY g.id,c.card_number').bind(secondCardPublished ? 1 : 0),
-    db.prepare('SELECT id,group_id,name,role FROM members ORDER BY CASE role WHEN \'mentor\' THEN 0 ELSE 1 END,id'),
+    db.prepare('SELECT id,group_id,name,role,roster_key FROM members ORDER BY roster_key LIKE \'guest:%\', CASE role WHEN \'mentor\' THEN 0 ELSE 1 END,id'),
     db.prepare('SELECT m.* FROM missions m JOIN bingo_cards c ON c.id=m.bingo_card_id AND c.card_number IN (1,2) ORDER BY m.position')
   ]);
   const groups=data[0].results as unknown as GroupRow[],members=data[1].results as unknown as MemberRow[],missions=data[2].results as unknown as MissionRow[];
@@ -28,7 +28,8 @@ export async function state(db:D1Database,now=Date.now(),secondCardPublished=fal
     const byId=new Map(people.map(m=>[m.id,m.name]));
     const cells=Array.from({length:25},()=>null as null|{id:number;title:string;author:string;creatorId:number;completedBy:string|null;completedAt:string|null});
     for(const row of rows)cells[row.position]={id:row.id,title:row.title,author:byId.get(row.creator_id)||'',creatorId:row.creator_id,completedBy:row.completed_by===null?null:byId.get(row.completed_by)||null,completedAt:row.completed_at};
-    return {id:g.id,name:g.name,cardNumber:g.card_number,revision:g.revision,members:people.map(({id,name,role})=>({id,name,role})),missions:cells,completed:rows.filter(m=>m.completed_at!==null).map(m=>m.position),today:rows.filter(m=>m.completed_at&&jstDay(Date.parse(m.completed_at))===day).map(m=>m.position)};
+    return {id:g.id,name:g.name,cardNumber:g.card_number,revision:g.revision,members:people.filter(m=>!m.roster_key?.startsWith('guest:')).map(({id,name,role})=>({id,name,role})),
+      guestCreators:people.filter(m=>m.roster_key?.startsWith('guest:')).map(({id,name})=>({id,name})),missions:cells,completed:rows.filter(m=>m.completed_at!==null).map(m=>m.position),today:rows.filter(m=>m.completed_at&&jstDay(Date.parse(m.completed_at))===day).map(m=>m.position)};
   });
   return {
     serverNow:new Date(now).toISOString(),jstDay:day,helpAllowed:helpAllowed(now),
@@ -65,7 +66,7 @@ export async function change(db:D1Database,groupId:string,raw:unknown,at=Date.no
       const title=typeof op.title==='string'?op.title.trim():'';
       assert(title.length>0&&title.length<=120&&validId(op.creatorId),400,'ミッション名と作成者を入力してください。');
       const member=await db.prepare('SELECT id FROM members WHERE group_id=? AND id=?').bind(groupId,op.creatorId).first();
-      assert(member,400,'作成者は同じ班のメンバーを指定してください。');
+      assert(member,400,'作成者を候補から選択してください。');
       if(current){
         if(current.title===title&&current.creator_id===op.creatorId)return false;
         tasks.push(db.prepare('UPDATE missions SET title=?, creator_id=?, completed_by=NULL, completed_at=NULL, updated_at=? WHERE id=?').bind(title,op.creatorId,now,current.id));
@@ -81,7 +82,7 @@ export async function change(db:D1Database,groupId:string,raw:unknown,at=Date.no
         if(current.completed_at!==null)return false;
         assert(validId(op.achieverId),400,'達成者を指定してください。');
         assert(op.achieverId===current.creator_id||helpAllowed(at),403,'お助け達成は1月8日のみ可能です。');
-        const member=await db.prepare('SELECT id FROM members WHERE id=? AND group_id=?').bind(op.achieverId,groupId).first();
+        const member=await db.prepare("SELECT id FROM members WHERE id=? AND group_id=? AND (id=? OR COALESCE(roster_key,'') NOT LIKE 'guest:%')").bind(op.achieverId,groupId,current.creator_id).first();
         assert(member,400,'達成者は同じ班のメンバーを指定してください。');
         tasks.push(db.prepare('UPDATE missions SET completed_by=?,completed_at=?,updated_at=? WHERE id=?').bind(op.achieverId,now,now,current.id));
       }

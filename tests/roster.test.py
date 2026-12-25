@@ -34,11 +34,11 @@ class RosterSyncTests(unittest.TestCase):
                          (91, '新しいニックネーム', 'member'))
         self.assertEqual(db.execute("SELECT * FROM missions").fetchall(), history)
         self.assertEqual(db.execute("SELECT id,revision FROM bingo_cards WHERE group_id='A'").fetchone(), (42,7))
-        self.assertEqual(db.execute("SELECT COUNT(*) FROM members").fetchone()[0], 50)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM members WHERE roster_key NOT LIKE 'guest:%'").fetchone()[0], 50)
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         db.execute("INSERT INTO members(roster_key,group_id,name,role) VALUES ('A-04','A','新メンバー','member')")
         db.executescript(updated)
-        self.assertEqual(db.execute("SELECT COUNT(*) FROM members").fetchone()[0], 51)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM members WHERE roster_key NOT LIKE 'guest:%'").fetchone()[0], 51)
         with self.assertRaises(sqlite3.IntegrityError):
             db.execute("UPDATE members SET group_id='B' WHERE roster_key='A-01'")
         self.assertEqual(db.execute("SELECT * FROM missions").fetchall(), history)
@@ -63,7 +63,7 @@ class RosterSyncTests(unittest.TestCase):
         self.assertEqual(before, [db.execute(q).fetchall() for q in queries])
         for table, key in [('groups','id'),('members','group_id'),('bingo_cards','group_id'),('missions','group_id')]:
             self.assertFalse(db.execute(f"SELECT 1 FROM {table} WHERE {key}='C'").fetchall())
-        self.assertEqual(db.execute("SELECT count(*) FROM members WHERE group_id='A'").fetchone()[0], 6)
+        self.assertEqual(db.execute("SELECT count(*) FROM members WHERE group_id='A' AND roster_key NOT LIKE 'guest:%'").fetchone()[0], 6)
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_new_database_initialization_is_repeatable(self):
@@ -73,7 +73,7 @@ class RosterSyncTests(unittest.TestCase):
         db.executescript(MERGE)
         db.executescript(ROSTER)
         db.executescript(ROSTER)
-        self.assertEqual(db.execute("SELECT COUNT(DISTINCT roster_key) FROM members").fetchone()[0], 50)
+        self.assertEqual(db.execute("SELECT COUNT(DISTINCT roster_key) FROM members WHERE roster_key NOT LIKE 'guest:%'").fetchone()[0], 50)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM bingo_cards").fetchone()[0], 11)
         self.assertEqual(db.execute("SELECT name FROM groups ORDER BY id DESC LIMIT 2").fetchall(),
                          [('CMCA班',), ('ピナ班',)])

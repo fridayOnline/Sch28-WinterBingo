@@ -21,6 +21,7 @@ function d1(sql){
 function setup(){
  const sql=new DatabaseSync(':memory:')
  sql.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'))
+ sql.exec(readFileSync(new URL('../migrations/0002_roster_keys.sql',import.meta.url),'utf8'))
  sql.exec(`INSERT INTO groups(id,name) VALUES('A','A班'),('B','B班');
   INSERT INTO members(id,group_id,name,role) VALUES(1,'A','メンターA','mentor'),(2,'A','メンバーA','member'),(3,'B','メンバーB','member');
   INSERT INTO bingo_cards(group_id) VALUES('A'),('B');`)
@@ -108,4 +109,24 @@ test('the second card is separate and only usable while published',async()=>{
  const shown=(await state(db,dec20,true)).groups.find(g=>g.id==='A')
  assert.deepEqual([shown.revision,shown.missions[0],shown.secondCard.revision,shown.secondCard.missions[0].title],[0,null,1,'運動'])
  assert.equal((await card(db)).secondCard,undefined)
+})
+
+test('運営2名は全班で作成でき、他人のお助け達成は所属班に限る',async()=>{
+ const {sql,db}=setup()
+ sql.exec('DELETE FROM bingo_cards; DELETE FROM members; DELETE FROM groups;')
+ sql.exec(readFileSync(new URL('../seed/roster.sql',import.meta.url),'utf8'))
+ sql.exec('INSERT INTO bingo_cards(group_id,card_number) SELECT id,2 FROM groups')
+ for(const g of (await state(db,dec20,true)).groups){
+  const authors=[...g.members,...g.guestCreators].filter(m=>['めるつ','おかゆ'].includes(m.name))
+  assert.equal(authors.length,2)
+  for(const cardNumber of [1,2]){
+   for(const [position,author] of authors.entries()){
+    const op={cardNumber,position,expectedRevision:position*2}
+    await change(db,g.id,{...op,action:'save',title:'確認',creatorId:author.id},dec20,true)
+    const done={...op,action:'complete',expectedRevision:op.expectedRevision+1}
+    if(g.id!=='L')await rejects(change(db,g.id,{...done,achieverId:authors[1-position].id},jan8,true),400)
+    await change(db,g.id,{...done,achieverId:author.id},dec20,true)
+   }
+  }
+ }
 })

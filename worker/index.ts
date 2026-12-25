@@ -70,7 +70,7 @@ export class BingoCoordinator extends DurableObject<Env> {
       const tasks = [db.prepare('DELETE FROM missions WHERE bingo_card_id IN (SELECT id FROM bingo_cards' + scope + ')')];
       if (body.action === 'midgame') {
         const {results: cards} = await db.prepare('SELECT id,group_id FROM bingo_cards WHERE card_number=1 ORDER BY group_id').all<{id:number;group_id:string}>();
-        const {results: people} = await db.prepare('SELECT id,group_id FROM members ORDER BY id').all<{id:number;group_id:string}>();
+        const {results: people} = await db.prepare("SELECT id,group_id FROM members WHERE COALESCE(roster_key,'') NOT LIKE 'guest:%' ORDER BY id").all<{id:number;group_id:string}>();
         const now = new Date().toISOString();
         const yesterday = new Date(Date.now() - 86400000).toISOString();
         for (const [groupIndex, card] of cards.entries()) {

@@ -12,7 +12,8 @@ const groupId=cardUrl.searchParams.get('group')||live.groups()[0]?.id;
 let cardNumber=1;
 let board=live.read(groupId);
 if(!board){loadState.textContent='班が見つかりません。';const back=document.createElement('a');back.href='/#groups';back.textContent=' ビンゴカード一覧に戻る';loadState.append(back);return}
-const seed={name:board.name,members:board.members.map(m=>m.name)};
+const seed={name:board.name};
+const creators=()=>[...board.members,...(board.guestCreators||[])];
 document.getElementById('groupName').textContent=seed.name;
 const lines=[...Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r*5+c)),...Array.from({length:5},(_,c)=>Array.from({length:5},(_,r)=>r*5+c)),[0,6,12,18,24],[4,8,12,16,20]];
 const colors={
@@ -27,7 +28,7 @@ function loadBoard(){
  board=cardNumber===2?{...group,...group.secondCard}:group;
  items=board.missions;completed=new Set(board.completed);today=new Set(board.today);
  achievers=Object.fromEntries(items.flatMap((m,i)=>m?.completedBy?[[i,m.completedBy]]:[]));
- seed.members=board.members.map(m=>m.name);revision=board.revision;
+ revision=board.revision;
 }
 loadBoard();
 const cardTurner=document.getElementById('cardTurner'),cardFront=document.getElementById('cardFront'),cardBack=document.getElementById('cardBack'),flipCard=document.getElementById('flipCard'),shuffleButton=document.getElementById('shuffle');
@@ -189,7 +190,7 @@ async function toggle(i,achiever=items[i]?.author){
  const el=cells[i],before=currentLines(),wasDone=completed.has(i),oldRev=revision,missionId=items[i].id;
  const selectedCard=cardNumber;
  const percentBefore=window.WinterBingoShare.percentForPost(live.read(groupId),cardNumber);
- const achieverId=board.members.find(m=>m.name===achiever)?.id;
+ const achieverId=creators().find(m=>m.name===achiever)?.id;
  if(!await commit({action:wasDone?'undo':'complete',position:i,achieverId}))return false;
  closeModal();
  if(revision!==oldRev+1){render();lock(false);return true}
@@ -238,10 +239,10 @@ function show(title,...children){
 function closeModal(){if(dialog.open)dialog.close()}
 document.getElementById('closeDialog').addEventListener('click',()=>{if(!busy)closeModal()});
 dialog.addEventListener('click',e=>{if(!busy&&e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeModal()}});
-function memberSelect(value,placeholder){
+function memberSelect(value,placeholder,options=creators()){
  const select=node('select');select.required=true;
  if(placeholder){const opt=node('option',placeholder);opt.value='';opt.disabled=true;select.append(opt)}
- for(const name of seed.members){const opt=node('option',name);opt.value=name;select.append(opt)}
+ for(const {name} of options){const opt=node('option',name);opt.value=name;select.append(opt)}
  select.value=value||'';return select;
 }
 function field(label,control){const container=node('label','','dialog-field');container.append(node('span',label),control);return container}
@@ -290,9 +291,9 @@ function openEditor(i){
  form.addEventListener('submit',async e=>{
    e.preventDefault();const text=title.value.trim(),name=author.value;
    if(!text){title.setCustomValidity('ミッションを入力してください。');title.reportValidity();return}
-   if(!seed.members.includes(name))return;
+   if(!name)return;
    if(previous&&previous.title===text&&previous.author===name){openMission(i);return}
-   const creatorId=board.members.find(m=>m.name===name)?.id;
+   const creatorId=creators().find(m=>m.name===name)?.id;
    if(!await commit({action:'save',position:i,title:text,creatorId}))return;
    render();closeModal();lock(false);msg.textContent=previous?'ミッションを更新しました。':'ミッションを登録しました。';
  });
@@ -304,7 +305,7 @@ function confirmCompletion(i){
  const parts=[node('h3',items[i].title,'dialog-mission'),node('p',done?'このミッションの達成を取り消しますか？':'このミッションを達成済みにしますか？')];
  let select;
  if(!done&&helpAllowed()){
-   select=memberSelect(items[i].author);parts.push(field('達成者',select),node('p','同じ班のメンバーがお助け達成した場合は、実際の達成者を選んでください。','dialog-note'));
+   select=memberSelect(items[i].author,null,creators().filter(m=>m.id===items[i].creatorId||board.members.includes(m)));parts.push(field('達成者',select),node('p','同じ班のメンバーがお助け達成した場合は、実際の達成者を選んでください。','dialog-note'));
  }
  parts.push(actionRow(action('戻る',()=>openMission(i)),action(done?'取り消す':'達成する',()=>{toggle(i,select?.value||items[i].author)},done?'danger':'primary')));
  show(done?'達成の取り消し':'達成の確認',...parts);

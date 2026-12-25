@@ -67,3 +67,10 @@ INSERT INTO members(roster_key,group_id,name,role) VALUES
  ('L-03','L','おかゆ','member')
 ON CONFLICT(roster_key) DO UPDATE SET group_id=excluded.group_id,name=excluded.name,role=excluded.role;
 INSERT OR IGNORE INTO bingo_cards(group_id,card_number) SELECT id,1 FROM groups;
+
+-- Group-local creator IDs preserve the composite foreign keys on missions.
+INSERT INTO members(roster_key,group_id,name,role)
+SELECT 'guest:' || g.id || ':' || m.roster_key, g.id, m.name, 'member'
+FROM groups g CROSS JOIN members m
+WHERE g.id <> 'L' AND m.group_id='L' AND m.roster_key IN ('L-02','L-03')
+ON CONFLICT(roster_key) DO UPDATE SET name=excluded.name;
